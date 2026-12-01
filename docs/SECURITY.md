@@ -21,6 +21,7 @@ The Keycloak admin console (<http://localhost:9180/admin>) uses `admin` / `admin
 | Endpoint                                  | Member                    | Lead                 | Admin |
 | :---------------------------------------- | :------------------------ | :------------------- | :---- |
 | `GET /api/session`                        | yes                       | yes                  | yes   |
+| `GET`/`PUT /api/profile/notifications`    | own preferences           | own preferences      | own preferences |
 | `GET /api/projects`                       | public and direct-or-team effective access | public, own and direct-or-team effective access | all |
 | `POST /api/projects`                      | no                        | yes                  | yes   |
 | `GET /api/projects/{id}/builds[/{id}]`    | visible projects          | visible projects     | all   |
@@ -237,6 +238,15 @@ Team tokens and webhook signing secrets are encrypted with an AES-256 key derive
 * The key file is stored in plain base64: protect it like a password and keep a backup. Anyone who can read it can decrypt the stored tokens and webhook secrets in a database dump.
 * Values encrypted with the former `CISYS_SECRET_KEY` (format version 1) are read with that key while it is set, and at startup are re-encrypted with the master key; the plaintext, such as a webhook signing secret, is kept. A row changed during the migration is left alone. Without `CISYS_SECRET_KEY` they are rejected.
 * `cisys-admin master-key` writes and syncs a private temporary file in the same directory and publishes it with a hard link, so an interrupted run leaves no partial `master.key`.
+
+### Email notifications
+
+Email notifications are opt-in per user and per area (`myBuilds`, `buildComments` and `otherBuilds`) through `GET` and `PUT /api/profile/notifications` and are off by default. A delivery row is queued only when the email channel is configured and the recipient has opted in for that area, so enabling SMTP later never sends a backlog of historical builds or comments.
+
+* `otherBuilds` queues one row per `PASSED` or `FAILED` build for an opted-in direct or team member of the project, in one query joining `notificationpreference` with `projectmember` and `teammember`. The requester of a manual build is excluded, and queuing makes no Keycloak call. Cancelled builds and pull request queue reconciliation queue nothing.
+* Before every send attempt, the dispatcher re-checks that the recipient still exists and is enabled in Keycloak, still holds a cisys realm role (`member`, `lead` or `admin`), still has the matching preference enabled, and still has access to the project. If any check fails (or a comment was deleted before dispatch), the delivery is marked `SKIPPED` and no email is sent.
+* Emails for private projects include only metadata (project name, build number, branch, status or commenter) and a link to the build when `cisys.public-url` is configured; commit revisions, exit codes, build logs and comment text are omitted.
+* SMTP settings are supplied through environment variables rather than the database: `CISYS_MAIL_FROM`, `CISYS_SMTP_HOST`, `CISYS_SMTP_PORT` (default `587`), `CISYS_SMTP_USERNAME`, `CISYS_SMTP_PASSWORD`, `CISYS_SMTP_START_TLS` (default `REQUIRED`) and `CISYS_SMTP_TIMEOUT` (default `15s`). `CISYS_PUBLIC_URL` (`cisys.public-url`) sets the base URL for build links; it defaults to blank in production, in which case build links are omitted.
 
 ## Public access limits
 
