@@ -30,3 +30,27 @@ jobs:
         run: mvn -B spotless:check
       - name: Run tests
         run: mvn -B test
+
+  runner-smoke:
+    # Ubuntu 24.04 has Podman 4.9, which cisys does not support.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+          cache: maven
+      - name: Install Podman
+        run: command -v podman || { sudo apt-get update -qq && sudo apt-get install -y -qq podman; }
+      - name: Show Podman
+        run: podman info --format '{{.Version.Version}} {{.Host.CgroupManager}} {{.Host.CgroupsVersion}}'
+      - name: Pull the base image
+        run: podman pull docker.io/library/alpine:3.23
+      - name: Run a real build
+        env:
+          CISYS_RUNNER_SMOKE: "true"
+        run: mvn -B -Dtest=RunnerSmokeTest test

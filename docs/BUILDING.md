@@ -212,7 +212,7 @@ Backend tests run against a real PostgreSQL that Quarkus Dev Services starts in 
 mvn test
 ```
 
-An opt-in smoke test fetches a public repository and runs a container. It requires a trusted Linux Docker host with `alpine:3.23` already pulled:
+An opt-in smoke test runs a real build of a local repository's workflow in an `alpine:3.23` container. It needs a trusted Linux host with Podman 5 or later (or Docker) and `alpine:3.23` pulled (`podman pull docker.io/library/alpine:3.23`). CI runs it with Podman on Ubuntu 26.04:
 
 ```bash
 CISYS_RUNNER_SMOKE=true mvn -Dtest=RunnerSmokeTest test

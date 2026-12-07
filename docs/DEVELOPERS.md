@@ -227,7 +227,7 @@ But they are not actually lost - using `git reflog`, you can find every commit t
 
 * Backend tests (`mvn test`) and the frontend lint and production build pass in the development workspace.
 * Keycloak 26.8.2 tokens for Member, Lead and Admin, and private-project visibility, were tested through the REST API against a real local Keycloak and PostgreSQL 18 on 2026-11-07.
-* An opt-in smoke test fetches the public `octocat/Hello-World` repository via JGit and runs an Alpine container through Docker: `CISYS_RUNNER_SMOKE=true mvn -Dtest=RunnerSmokeTest test`.
-* Not yet verified: a real private Git provider, Podman, Windows/WSL, and the full Compose stack end to end.
+* An opt-in smoke test runs a real build of a local repository's workflow in an Alpine container: `CISYS_RUNNER_SMOKE=true mvn -Dtest=RunnerSmokeTest test`. CI runs it with Podman on every push and pull request.
+* Not yet verified: a real private Git provider, Windows/WSL, and the full Compose stack end to end.
 
 See [ROADMAP.md](ROADMAP.md) for what is not implemented yet.

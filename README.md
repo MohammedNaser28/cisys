@@ -40,7 +40,7 @@ Run `make` targets for the common tasks; see the Makefile section of the build g
 - [Keycloak](https://www.keycloak.org/) for identity management and Single Sign-On (SSO)
 - [PostgreSQL](https://www.postgresql.org) for storage
 - [JGit](https://www.eclipse.org/jgit/) for repository access
-- [Docker](https://www.docker.com/) or [Podman](https://podman.io/) for build containers
+- [Docker](https://www.docker.com/) or [Podman](https://podman.io/) 5 or later for build containers
 - [React](https://react.dev/) on the frontend, bundled with [Vite](https://vitejs.dev/)
 - [shadcn/ui](https://ui.shadcn.com/) components with [Tailwind CSS](https://tailwindcss.com/)
 - [Red Hat Text](https://github.com/RedHatOfficial/RedHatFont) as the default typeface

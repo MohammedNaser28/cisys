@@ -232,7 +232,7 @@ An image that is allowed but no longer present locally is listed separately, whe
 
 ## Container runtime
 
-The runner is always on. It uses Podman when it is installed and Docker otherwise.
+The runner is always on. It uses Podman when it is installed and Docker otherwise. It needs Podman 5 or later: Podman 4, as in Ubuntu 24.04, cannot read the generated Containerfiles, and a build fails with `Podman 4.9.3 is not supported; builds need Podman 5 or later`.
 
 **Trust boundary:** the runner allows trusted leads and admins to execute code through the local container daemon. Docker socket access grants host-level control to the backend. These limits are not a hostile-code sandbox. Use a dedicated machine, disk quotas and trusted repositories, and do not expose this setup to the Internet. Repository checkout sizes are not bounded. Installing the build tools and cloning the branch happen with network access, as root and as `65534:65534` respectively; the workflow's steps run without network, or reach the allowed hosts through the egress proxy only. An allowed host can receive anything a step sends it; allow only registries you trust.
 

@@ -562,6 +562,31 @@ public class BuildRunner {
   /** The parent slice of every build's slice. */
   static final String BUILDS_SLICE = "cisys-build.slice";
 
+  private volatile String podmanVersion;
+
+  /** Podman 4's builder cannot read the heredocs in the generated Containerfiles. */
+  void requireSupportedPodman() throws Exception {
+    String v = podmanVersion;
+    if (v == null) {
+      Result r = command(List.of(runtime, "version", "--format", "{{.Client.Version}}"), 30, 4096);
+      if (r.timeout() || r.code() != 0) {
+        throw new IllegalStateException("Container command failed");
+      }
+      v = r.output().strip();
+      podmanVersion = v;
+    }
+    if (!supportedPodman(v)) {
+      throw new IllegalArgumentException(
+          "Podman " + v + " is not supported; builds need Podman 5 or later");
+    }
+  }
+
+  /** True from Podman 5 on, and for a version that cannot be read. */
+  static boolean supportedPodman(String version) {
+    Matcher m = Pattern.compile("^v?(\\d{1,4})\\.").matcher(version.strip());
+    return !m.find() || Integer.parseInt(m.group(1)) >= 5;
+  }
+
   private volatile Boolean systemdCgroups;
 
   /** Whether Podman manages cgroups with systemd, so builds can run in a slice of their own. */
@@ -1422,6 +1447,7 @@ public class BuildRunner {
       long outputBytes;
       Path artifactDir = null;
       if (podman) {
+        requireSupportedPodman();
         Path file = Files.writeString(dir.resolve("Dockerfile"), containerfile);
         baseTag = baseTag(id);
         tag(from.id(), baseTag);

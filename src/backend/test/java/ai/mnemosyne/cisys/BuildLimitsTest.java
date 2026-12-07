@@ -35,6 +35,16 @@ class BuildLimitsTest {
   }
 
   @Test
+  void podmanBeforeFiveIsNotSupported() {
+    assertFalse(BuildRunner.supportedPodman("4.9.3"));
+    assertFalse(BuildRunner.supportedPodman("v3.4.4\n"));
+    assertTrue(BuildRunner.supportedPodman("5.0.0"));
+    assertTrue(BuildRunner.supportedPodman("5.8.1"));
+    assertTrue(BuildRunner.supportedPodman("10.0.0-dev"));
+    assertTrue(BuildRunner.supportedPodman("unknown"));
+  }
+
+  @Test
   void podmanBuildKeepsItsRuntimeFlags() {
     BuildRunner runner = new BuildRunner();
     runner.runtime = "podman";
