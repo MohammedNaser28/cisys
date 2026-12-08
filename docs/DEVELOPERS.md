@@ -35,10 +35,10 @@ dnf install pandoc texlive-scheme-basic
     Download the `Eisvogel` template for `pandoc` from the [pandoc-latex-template](https://github.com/Wandmalfarbe/pandoc-latex-template) repository. For a standard installation, you can follow the steps outlined below.
 
 ```sh
-    wget https://github.com/Wandmalfarbe/pandoc-latex-template/releases/download/v3.4.0/Eisvogel-3.4.0.tar.gz
-    tar -xzf Eisvogel-3.4.0.tar.gz
+    wget https://github.com/Wandmalfarbe/pandoc-latex-template/releases/download/v3.5.1/Eisvogel-3.5.1.tar.gz
+    tar -xzf Eisvogel-3.5.1.tar.gz
     mkdir -p $HOME/.local/share/pandoc/templates
-    mv Eisvogel-3.4.0/eisvogel.latex $HOME/.local/share/pandoc/templates/
+    mv Eisvogel-3.5.1/eisvogel.latex $HOME/.local/share/pandoc/templates/
 ```
 
 3. Add packages for LaTeX
