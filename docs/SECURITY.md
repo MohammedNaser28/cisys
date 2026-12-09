@@ -14,7 +14,7 @@ The default users installed by `contrib/keycloak/realm.json` in the development 
 * Lead: `lead` / `lead`
 * Admin: `admin` / `admin`
 
-The Keycloak admin console (<http://localhost:8180/admin>) uses `admin` / `admin`. The `cisys-backend` service account, which signs users out when cisys shuts down and manages users for the Users page, uses the secret `cisys` and needs the realm-management roles `manage-users`, `view-users` and `view-realm`. A realm imported before these roles were added to `contrib/keycloak/realm.json` needs them granted in the Keycloak admin console, or `make reset`. Replace all of these credentials before any shared deployment; a production build refuses to start with the database password or this secret still `cisys`. With `SESSION_INVALIDATE_ON_SHUTDOWN=true` the service account signs every user of the realm out when cisys stops, including users of other applications in the same realm; it is off by default.
+The Keycloak admin console (<http://localhost:9180/admin>) uses `admin` / `admin`. The `cisys-backend` service account, which signs users out when cisys shuts down and manages users for the Users page, uses the secret `cisys` and needs the realm-management roles `manage-users`, `view-users` and `view-realm`. A realm imported before these roles were added to `contrib/keycloak/realm.json` needs them granted in the Keycloak admin console, or `make reset`. Replace all of these credentials before any shared deployment; a production build refuses to start with the database password or this secret still `cisys`. With `SESSION_INVALIDATE_ON_SHUTDOWN=true` the service account signs every user of the realm out when cisys stops, including users of other applications in the same realm; it is off by default.
 
 ### Role-to-endpoint mapping
 
@@ -103,7 +103,7 @@ There is no automatic retention or deletion. The table grows with administrative
 
 * The browser signs in with the Keycloak authorization-code flow with PKCE (`S256`) as the public client `cisys-ui`. Direct access grants are disabled in the development realm.
 * The backend validates bearer access tokens and reads roles from `realm_access/roles`.
-* CORS allows only the origins in `CISYS_CORS_ORIGINS`, which defaults to `http://localhost:5173,http://localhost:8180`. It is an exact, comma-separated origin list and must never be `*`; set it to the deployed frontend origins.
+* CORS allows only the origins in `CISYS_CORS_ORIGINS`, which defaults to `http://localhost:6173,http://localhost:9180`. It is an exact, comma-separated origin list and must never be `*`; set it to the deployed frontend origins.
 
 ## Health and metrics
 

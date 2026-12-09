@@ -60,8 +60,8 @@ docker compose up -d
 
 (or `podman compose up -d`). The `compose.yaml` file starts:
 
-- `postgres` (PostgreSQL 19) on `127.0.0.1:5432`, database, user and password `cisys`
-- `keycloak` (26.8.2, `start-dev`) on `http://localhost:8180`, importing `contrib/keycloak/realm.json`
+- `postgres` (container `cisys-postgres`, PostgreSQL 19) on `127.0.0.1:6432`, database, user and password `cisys`
+- `keycloak` (container `cisys-keycloak`, Keycloak 26.8.2, `start-dev`) on `http://localhost:9180`, importing `contrib/keycloak/realm.json`
 
 Wait for Keycloak to become available before using the application. The realm is imported only on the first start; existing Keycloak data is not overwritten. To recreate the local development data, run `make reset` (this deletes the local databases).
 
@@ -81,7 +81,7 @@ Build logs are stored as large objects, which `pg_dump` includes. Restore before
 
 Introducing direct project membership requires a database reset for databases created before this change: run `make reset`, which deletes the local PostgreSQL and Keycloak data volumes, including projects, builds and users. New projects automatically assign their creator the LEAD role at creation time; existing membership data is not migrated or repaired. Databases created after the change are not affected, and not every future upgrade requires a reset. The reusable Teams feature needs no reset: `R__schema.sql` adds its tables and the project's `teamid` column to existing databases.
 
-Signing out returns to the public front page, which needs `http://localhost:5173/*` as a valid post-logout redirect URI on the `cisys-ui` client. Realms imported before this setting was added must either be re-imported with `make reset` or updated in the Keycloak admin console (Clients → `cisys-ui` → Valid post logout redirect URIs).
+Signing out returns to the public front page, which needs `http://localhost:6173/*` as a valid post-logout redirect URI on the `cisys-ui` client. Realms imported before this setting was added must either be re-imported with `make reset` or updated in the Keycloak admin console (Clients → `cisys-ui` → Valid post logout redirect URIs).
 
 When cisys shuts down it signs all users out of the `cisys` realm through the `cisys-backend` service account, so everyone signs in again after a restart. A live reload keeps the sessions, and so does a crash, as nothing can run at that point. A Keycloak realm created before this client was added logs a warning instead; run `make reset` to import it. Access tokens that were already issued stay valid until they expire, by default within 5 minutes.
 
@@ -91,7 +91,7 @@ When cisys shuts down it signs all users out of the `cisys` realm through the `c
 mvn quarkus:dev
 ```
 
-The backend listens on <http://localhost:8080>. The Quarkus configuration is in `src/backend/main/resources/application.properties`.
+The backend listens on <http://localhost:9080>. The Quarkus configuration is in `src/backend/main/resources/application.properties`.
 
 It also serves the monitoring endpoints of the Quarkus health and metrics extensions on the management interface, a separate HTTP server on <http://localhost:9000>:
 
@@ -113,7 +113,7 @@ cd src/frontend
 npm run dev
 ```
 
-The application is available at <http://localhost:5173>.
+The application is available at <http://localhost:6173>.
 
 ### Local accounts
 
@@ -123,7 +123,7 @@ The application is available at <http://localhost:5173>.
 | Lead   | `lead` / `lead`     |
 | Admin  | `admin` / `admin`   |
 
-The Keycloak admin console is at <http://localhost:8180/admin> with `admin` / `admin`.
+The Keycloak admin console is at <http://localhost:9180/admin> with `admin` / `admin`.
 
 ### Running without Compose
 
@@ -133,8 +133,8 @@ If you prefer not to use Compose, run PostgreSQL and Keycloak yourself and point
 
 | Variable            | Default                                  | Description                                          |
 | :------------------ | :--------------------------------------- | :--------------------------------------------------- |
-| `KEYCLOAK_URL`      | `http://localhost:8180`                  | Keycloak base URL (the `cisys` realm is appended)    |
-| `CISYS_CORS_ORIGINS` | `http://localhost:5173,http://localhost:8180` | Comma-separated exact origins allowed by CORS; never use `*` |
+| `KEYCLOAK_URL`      | `http://localhost:9180`                  | Keycloak base URL (the `cisys` realm is appended)    |
+| `CISYS_CORS_ORIGINS` | `http://localhost:6173,http://localhost:9180` | Comma-separated exact origins allowed by CORS; never use `*` |
 | `SESSION_INVALIDATE_ON_SHUTDOWN` | `false` | Signs all users out of the realm, including other applications' users, when cisys shuts down |
 | `KEYCLOAK_ADMIN_CLIENT_ID` | `cisys-backend` | Keycloak service account used to sign users out |
 | `KEYCLOAK_ADMIN_CLIENT_SECRET` | `cisys` | Secret of that service account |
@@ -150,7 +150,7 @@ If you prefer not to use Compose, run PostgreSQL and Keycloak yourself and point
 | `POLL_MAX_COMMITS` | `1000` | Safety net for commits queued per branch in one tick |
 | `POLL_MIRROR_DIR` | `~/.cisys/mirrors` | One bare mirror per project; must not be under `java.io.tmpdir` |
 | `POLL_MIRROR_MAX_MIB` | `4096` | Mirror size limit per project in MiB; `0` turns it off |
-| `DB_URL`            | `jdbc:postgresql://localhost:5432/cisys` | JDBC URL                                             |
+| `DB_URL`            | `jdbc:postgresql://localhost:6432/cisys` | JDBC URL                                             |
 | `DB_USER`           | `cisys`                                  | Database user                                        |
 | `DB_PASSWORD`       | `cisys`                                  | Database password                                    |
 | `CISYS_GIT_*`       | not set                                  | Read-only Git provider tokens referenced by an admin-only project credential or per-build reference |
@@ -199,10 +199,10 @@ window.cisysConfig = {
 
 Leave a key out to keep the local development default for it. For a non-localhost deployment:
 
-- **Backend CORS.** Set `CISYS_CORS_ORIGINS` to the exact frontend origins, for example `https://ci.example.com`. Use scheme, host and port, list them comma-separated, and never use `*`. The defaults are `http://localhost:5173,http://localhost:8180`.
-- **Keycloak realm.** On the `cisys-ui` client, add the deployed frontend origin to **Valid redirect URIs**, **Valid post logout redirect URIs** and **Web origins**. The development values are `http://localhost:5173/*` (and `http://localhost:5173` for web origins). A realm imported before this can be updated in the Keycloak admin console.
+- **Backend CORS.** Set `CISYS_CORS_ORIGINS` to the exact frontend origins, for example `https://ci.example.com`. Use scheme, host and port, list them comma-separated, and never use `*`. The defaults are `http://localhost:6173,http://localhost:9180`.
+- **Keycloak realm.** On the `cisys-ui` client, add the deployed frontend origin to **Valid redirect URIs**, **Valid post logout redirect URIs** and **Web origins**. The development values are `http://localhost:6173/*` (and `http://localhost:6173` for web origins). A realm imported before this can be updated in the Keycloak admin console.
 
-The default `config.js` is empty, so the dev setup runs unchanged on `http://localhost:5173` with the defaults above.
+The default `config.js` is empty, so the dev setup runs unchanged on `http://localhost:6173` with the defaults above.
 
 ## Run tests
 
@@ -284,4 +284,4 @@ The `platform-start`, `platform-stop` and `reset` targets use Podman Compose whe
 ## Windows
 
 Use Docker Desktop with its WSL 2 backend and Ubuntu. Extract or clone the project into your Ubuntu home directory, install Java, Maven, Node.js 24 and npm inside Ubuntu, and follow the steps above from an Ubuntu terminal. Open
-<http://localhost:5173> in your Windows browser.
+<http://localhost:6173> in your Windows browser.

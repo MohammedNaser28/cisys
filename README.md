@@ -78,7 +78,7 @@ Start PostgreSQL and Keycloak:
 make platform-start
 ```
 
-Wait for Keycloak to become available at <http://localhost:8180>.
+Wait for Keycloak to become available at <http://localhost:9180>.
 
 Run `make platform-stop` to stop the containers and keep their data, or `make reset` to stop them and delete their data after asking for confirmation.
 
@@ -94,24 +94,24 @@ This installs the frontend dependencies when needed, runs the frontend in the ba
 
 It does not compile or run the tests; use `make test` for those.
 
-The application is available at <http://localhost:5173>.
+The application is available at <http://localhost:6173>.
 
 The configuration is defined in `src/backend/main/resources/application.properties`.
 
 ### Ports
 
-The local setup uses the following ports. All of them are bound to the loopback interface.
+The local setup uses the following ports. All of them are bound to the loopback interface. They are 1000 above the ports of [billetsys](https://github.com/mnemosyne-systems/billetsys), so both can run on the same machine; the management interface keeps `9000`, which billetsys does not use.
 
 | Port   | Service             | Address                 | Started by                     |
 | :----- | :------------------ | :---------------------- | :----------------------------- |
-| `5173` | Frontend            | <http://localhost:5173> | `make run`                     |
-| `8080` | Backend API         | <http://localhost:8080> | `make run`                     |
+| `6173` | Frontend            | <http://localhost:6173> | `make run`                     |
+| `9080` | Backend API         | <http://localhost:9080> | `make run`                     |
 | `9000` | Management          | <http://localhost:9000> | `make run`                     |
-| `8180` | Keycloak            | <http://localhost:8180> | `make platform-start`          |
-| `5432` | PostgreSQL          | `localhost:5432`        | `make platform-start`          |
-| `5005` | Java debugger       | `localhost:5005`        | `make run` (development mode)  |
+| `9180` | Keycloak            | <http://localhost:9180> | `make platform-start`          |
+| `6432` | PostgreSQL          | `localhost:6432`        | `make platform-start`          |
+| `6005` | Java debugger       | `localhost:6005`        | `make run` (development mode)  |
 
-Open the application on port `5173`.
+Open the application on port `6173`.
 
 ### Test accounts
 
@@ -121,7 +121,7 @@ The users defined for testing are
 - Lead: `lead` / `lead`
 - Admin: `admin` / `admin`
 
-The Keycloak admin console is at <http://localhost:8180/admin> with `admin` / `admin`.
+The Keycloak admin console is at <http://localhost:9180/admin> with `admin` / `admin`.
 
 ### Windows
 

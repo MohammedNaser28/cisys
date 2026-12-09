@@ -13,8 +13,8 @@
  * not a string falls back to the local development defaults.
  */
 const DEFAULTS = {
-  apiUrl: "http://localhost:8080/api",
-  keycloakUrl: "http://localhost:8180",
+  apiUrl: "http://localhost:9080/api",
+  keycloakUrl: "http://localhost:9180",
   realm: "cisys",
   clientId: "cisys-ui",
 };

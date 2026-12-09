@@ -14,5 +14,10 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
   // The manual is bundled from docs/manual/<locale> at the repository root.
-  server: { fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] } },
+  server: {
+    // billetsys uses 5173; cisys offsets its ports by 1000.
+    port: 6173,
+    strictPort: true,
+    fs: { allow: [fileURLToPath(new URL("../..", import.meta.url))] },
+  },
 });

@@ -48,8 +48,8 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
  *           - name: VERBOSE
  *             value: "1"
  *         run: make platform-start
- *       - name: Wait for 8180
- *         wait: 8180
+ *       - name: Wait for 9180
+ *         wait: 9180
  * </pre>
  *
  * <p>A step either runs a shell command ({@code run}) or waits until a TCP port accepts connections

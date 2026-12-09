@@ -48,7 +48,7 @@ run: frontend
 	@exec 3<&0; \
 	npm --prefix src/frontend run dev </dev/null & \
 	frontend_pid=$$!; \
-	mvn quarkus:dev -Dmaven.test.skip=true -Dquarkus.test.continuous-testing=disabled <&3 3<&- & \
+	mvn quarkus:dev -Ddebug=6005 -Dmaven.test.skip=true -Dquarkus.test.continuous-testing=disabled <&3 3<&- & \
 	backend_pid=$$!; \
 	trap 'kill $$frontend_pid $$backend_pid 2>/dev/null; wait' EXIT INT TERM; \
 	wait $$backend_pid

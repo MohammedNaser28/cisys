@@ -33,7 +33,7 @@ Start PostgreSQL and Keycloak:
 make platform-start
 ```
 
-Wait for Keycloak to become available at <http://localhost:8180>.
+Wait for Keycloak to become available at <http://localhost:9180>.
 
 The default local configuration expects a PostgreSQL database named `cisys` with user `cisys` and password `cisys`. These defaults can be changed through the `DB_URL`, `DB_USER` and `DB_PASSWORD` environment variables.
 
@@ -48,7 +48,7 @@ Start the application:
 ```sh
 make run
 ```
-Open <http://localhost:5173>.
+Open <http://localhost:6173>.
 
 ## First login
 
@@ -58,7 +58,7 @@ The development realm contains the following accounts:
 * Lead: `lead` / `lead`
 * Admin: `admin` / `admin`
 
-The Keycloak admin console is at <http://localhost:8180/admin> with `admin` / `admin`.
+The Keycloak admin console is at <http://localhost:9180/admin> with `admin` / `admin`.
 
 ![Projects, Admin view](images/projects-admin.png){ width=100% }
 

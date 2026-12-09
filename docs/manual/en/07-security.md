@@ -16,7 +16,7 @@ The backend validates the access token, reads roles from `realm_access/roles` an
 
 ## How to sign in
 
-1. Open the application at <http://localhost:5173>.
+1. Open the application at <http://localhost:6173>.
 2. If you are not signed in, click **Sign in** in the header.
 3. Enter your user name and password and click **Sign In**.
 

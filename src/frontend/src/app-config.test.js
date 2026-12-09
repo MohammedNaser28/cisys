@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import { resolveConfig } from "./app-config";
 
 const DEFAULTS = {
-  apiUrl: "http://localhost:8080/api",
-  keycloakUrl: "http://localhost:8180",
+  apiUrl: "http://localhost:9080/api",
+  keycloakUrl: "http://localhost:9180",
   realm: "cisys",
   clientId: "cisys-ui",
 };
@@ -51,7 +51,7 @@ describe("resolveConfig", () => {
     const win = {
       cisysConfig: {
         apiUrl: "",
-        keycloakUrl: 8180,
+        keycloakUrl: 9180,
         realm: null,
         clientId: {},
       },

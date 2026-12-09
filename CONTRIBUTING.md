@@ -60,7 +60,7 @@ npm install
 npm run dev
 ```
 
-and you will have a running instance at <http://localhost:5173>.
+and you will have a running instance at <http://localhost:6173>.
 
 ## Before you contribute
 

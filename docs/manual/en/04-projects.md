@@ -18,13 +18,13 @@ The private flag controls visibility of the project and its build logs inside ci
 
 ## Public project page
 
-Every public project has a page at `/<name>/`, for example `http://localhost:5173/cisys/`. It shows the repository branches in a panel on the left and the build history in a table on the right, newest first. Anonymous visitors can read it.
+Every public project has a page at `/<name>/`, for example `http://localhost:6173/cisys/`. It shows the repository branches in a panel on the left and the build history in a table on the right, newest first. Anonymous visitors can read it.
 
 Selecting a branch in the left panel filters the build history to that branch. The page starts on `main`, or `master` for repositories that still use it. Each build row shows a green thumbs up for a passing build, a red thumbs down for a failing build, and a spinner while it runs, followed by the build number, branch, commit, start time, duration and exit code.
 
-Selecting a build opens its own page at `/<name>/<branch>/build/<id>`, for example `http://localhost:5173/cisys/master/build/51`, with the build details and the full log. The `<id>` is the internal build ID, not the build number.
+Selecting a build opens its own page at `/<name>/<branch>/build/<id>`, for example `http://localhost:6173/cisys/master/build/51`, with the build details and the full log. The `<id>` is the internal build ID, not the build number.
 
-The page has **Builds** and **Commits** tabs. **Builds** is the default. **Commits** lists the selected branch's Git history, newest first, with the short commit ID, message, author, date and links to every build of that commit. Selecting a branch filters both tabs. Add `?tab=commits` to the project URL to open the Commits tab directly, for example `http://localhost:5173/cisys/?tab=commits`; after opening a build from that tab, the browser's Back button returns to it.
+The page has **Builds** and **Commits** tabs. **Builds** is the default. **Commits** lists the selected branch's Git history, newest first, with the short commit ID, message, author, date and links to every build of that commit. Selecting a branch filters both tabs. Add `?tab=commits` to the project URL to open the Commits tab directly, for example `http://localhost:6173/cisys/?tab=commits`; after opening a build from that tab, the browser's Back button returns to it.
 
 The history comes from cisys's repository mirror rather than from a fresh repository read on every page view. When the mirror directory or the selected branch is absent, the tab shows the commits that cisys already has builds for and explains that full history is unavailable. A private project without a usable credential is never polled, so it uses that fallback too. cisys shows at most the newest 5000 commits; if the branch has older history, it says that the history was truncated only when a request reaches that limit, so a branch with exactly 5000 commits is complete. The list loads 50 commits at a time; **Load older commits** fetches the next page. If the mirror exists but cannot be read, the tab shows an error and a retry button.
 

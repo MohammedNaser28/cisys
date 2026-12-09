@@ -24,13 +24,13 @@
       "directAccessGrantsEnabled": false,
       "attributes": {
         "pkce.code.challenge.method": "S256",
-        "post.logout.redirect.uris": "http://localhost:5173/*"
+        "post.logout.redirect.uris": "http://localhost:6173/*"
       },
       "redirectUris": [
-        "http://localhost:5173/*"
+        "http://localhost:6173/*"
       ],
       "webOrigins": [
-        "http://localhost:5173"
+        "http://localhost:6173"
       ]
     },
     {

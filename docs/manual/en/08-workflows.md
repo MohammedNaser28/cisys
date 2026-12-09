@@ -25,12 +25,12 @@ jobs:
   - job: Test
     environment:
       - name: DATABASE_PORT
-        value: 5432
+        value: 6432
     steps:
       - name: Start
         run: make platform-start
-      - name: Wait for 8180
-        wait: 8180
+      - name: Wait for 9180
+        wait: 9180
       - name: Test
         run: make test
       - name: Stop
@@ -94,7 +94,7 @@ jobs:
 * A variable is unset when its scope ends. A step's variables are gone in the next step, and a job's in the next job. A name the inner level replaced has its outer value again, as `LEVEL` above shows. This also holds within a job that has a `wait` step. A `wait` step cannot have `environment`.
 * A step cannot pass variables on: `export` in a `run` command lasts only for that command. The variables are kept in `/etc/cisys-environment`, which root writes before the checkout and which the steps can only read.
 * `name` is letters, digits and `_`, not starting with a digit, at most 200 characters, and appears once per list.
-* `value` is taken literally: `$HOME`, backticks and quotes are not expanded. Numbers and `true`/`false` become their text, so `5432` is `"5432"`. A value is at most 4000 characters; write `""` for an empty value. Lists and nested blocks are rejected.
+* `value` is taken literally: `$HOME`, backticks and quotes are not expanded. Numbers and `true`/`false` become their text, so `6432` is `"6432"`. A value is at most 4000 characters; write `""` for an empty value. Lists and nested blocks are rejected.
 * A variable can replace one the image sets, such as `PATH` or `HOME`.
 * Installing the tools and cloning the branch do not see these variables. They apply to the steps only.
 * The workflow file is stored with each build and shown on the build page, so never put secrets in `environment`.
