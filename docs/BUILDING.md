@@ -60,10 +60,24 @@ docker compose up -d
 
 (or `podman compose up -d`). The `compose.yaml` file starts:
 
-- `postgres` (PostgreSQL 18) on `127.0.0.1:5432`, database, user and password `cisys`
+- `postgres` (PostgreSQL 19) on `127.0.0.1:5432`, database, user and password `cisys`
 - `keycloak` (26.8.2, `start-dev`) on `http://localhost:8180`, importing `contrib/keycloak/realm.json`
 
 Wait for Keycloak to become available before using the application. The realm is imported only on the first start; existing Keycloak data is not overwritten. To recreate the local development data, run `make reset` (this deletes the local databases).
+
+The PostgreSQL image keeps each major version's data in its own directory of the `cisys-postgres` volume (`/var/lib/postgresql/<major>/docker`), and the PostgreSQL 19 container refuses to start while the volume still holds PostgreSQL 18 data. Either start fresh with `make reset`, or carry the data across with a dump taken by a temporary PostgreSQL 18 container:
+
+```bash
+docker compose stop postgres
+docker run -d --name cisys-pg18 -e POSTGRES_PASSWORD=cisys -v cisys_cisys-postgres:/var/lib/postgresql postgres:18
+docker exec cisys-pg18 pg_dump -U cisys -Fc cisys > cisys.dump
+docker rm -f cisys-pg18
+docker run --rm -v cisys_cisys-postgres:/var/lib/postgresql postgres:19 rm -rf /var/lib/postgresql/18 /var/lib/postgresql/19
+docker compose up -d postgres
+docker compose exec -T postgres pg_restore -U cisys -d cisys --clean --if-exists < cisys.dump
+```
+
+Build logs are stored as large objects, which `pg_dump` includes. Restore before starting cisys, so Flyway finds the existing schema.
 
 Introducing direct project membership requires a database reset for databases created before this change: run `make reset`, which deletes the local PostgreSQL and Keycloak data volumes, including projects, builds and users. New projects automatically assign their creator the LEAD role at creation time; existing membership data is not migrated or repaired. Databases created after the change are not affected, and not every future upgrade requires a reset. The reusable Teams feature needs no reset: `R__schema.sql` adds its tables and the project's `teamid` column to existing databases.
 
@@ -192,7 +206,7 @@ The default `config.js` is empty, so the dev setup runs unchanged on `http://loc
 
 ## Run tests
 
-Backend tests run against a real PostgreSQL that Quarkus Dev Services starts in a container (`postgres:18`), so Docker or Podman must be running. Flyway applies the migrations and Hibernate validates the schema, as in production. OIDC is disabled and `@TestSecurity` supplies users, so Keycloak is not needed, and the `make platform-start` database is not used:
+Backend tests run against a real PostgreSQL that Quarkus Dev Services starts in a container (`postgres:19`), so Docker or Podman must be running. Flyway applies the migrations and Hibernate validates the schema, as in production. OIDC is disabled and `@TestSecurity` supplies users, so Keycloak is not needed, and the `make platform-start` database is not used:
 
 ```bash
 mvn test
