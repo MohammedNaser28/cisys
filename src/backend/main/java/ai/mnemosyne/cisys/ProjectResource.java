@@ -55,6 +55,7 @@ public class ProjectResource {
   @Inject ProjectAccess access;
   @Inject AuditService audit;
   @Inject TeamMemberService teamMembers;
+  @Inject PullRequestPoller pullRequests;
 
   private JsonWebToken token() {
     if (identity.getPrincipal() instanceof JsonWebToken jwt) {
@@ -634,6 +635,7 @@ public class ProjectResource {
     }
     // A different repository has different history; seed its branches again instead of building it.
     if (urlChanged) {
+      pullRequests.invalidate();
       ProjectBranch.delete("projectId", id);
       ProjectPullRequest.delete("projectId", id);
       p.pullRequestProvider = null;

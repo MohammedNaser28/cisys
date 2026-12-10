@@ -619,3 +619,6 @@ CREATE INDEX IF NOT EXISTS webhookdelivery_pending ON webhookdelivery (nextattem
 CREATE INDEX IF NOT EXISTS webhookdelivery_webhook ON webhookdelivery (webhookid, id DESC);
 CREATE INDEX IF NOT EXISTS webhookdelivery_build ON webhookdelivery (buildid);
 CREATE SEQUENCE IF NOT EXISTS webhookdelivery_seq START WITH 1 INCREMENT BY 50;
+
+-- Ensure the singleton settings row exists so pessimistic locks always have a row to lock.
+INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

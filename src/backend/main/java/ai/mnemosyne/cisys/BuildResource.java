@@ -250,7 +250,9 @@ public class BuildResource {
         || input.branch().length() > 150) {
       throw new BadRequestException("Invalid branch");
     }
-    if (input.credentialRef() != null && !identity.hasRole("admin")) {
+    if (input.credentialRef() != null
+        && !input.credentialRef().isBlank()
+        && !identity.hasRole("admin")) {
       throw new ForbiddenException();
     }
     String credentialRef = ProjectResource.credential(p.privateRepository, input.credentialRef());

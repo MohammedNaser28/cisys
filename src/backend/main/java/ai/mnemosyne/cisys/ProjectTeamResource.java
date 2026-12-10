@@ -90,28 +90,28 @@ public class ProjectTeamResource {
     }
     String username = input.username().trim();
     TeamRole role = role(input.role());
-    String subject = subjectOf(username);
-    if (subject == null) {
+    UserDirectory.User user = userOf(username);
+    if (user == null) {
       throw notFound("No user named '" + username + "' exists in Keycloak");
     }
-    if (ProjectMember.count("projectId = ?1 and subject = ?2", id, subject) > 0) {
-      throw conflict("'" + username + "' is already a member of this project");
+    if (ProjectMember.count("projectId = ?1 and subject = ?2", id, user.id()) > 0) {
+      throw conflict("'" + user.username() + "' is already a member of this project");
     }
     ProjectMember m = new ProjectMember();
     m.projectId = id;
-    m.subject = subject;
+    m.subject = user.id();
     m.role = role;
     m.createdAt = Instant.now();
     m.persist();
     audit.success(
         AuditAction.PROJECT_MEMBER_ADD,
         AuditTargetType.PROJECT_MEMBER,
-        subject,
-        username,
+        user.id(),
+        user.username(),
         project,
-        "Added " + username + " to project " + project.name,
+        "Added " + user.username() + " to project " + project.name,
         AuditDetails.of("role", role.name()));
-    return Response.status(201).entity(new MemberResponse(username, role.name())).build();
+    return Response.status(201).entity(new MemberResponse(user.username(), role.name())).build();
   }
 
   /**
@@ -130,7 +130,9 @@ public class ProjectTeamResource {
       @PathParam("projectId") Long id, @PathParam("username") String username, ChangeRole input) {
     Project project = memberService.lockProject(access.manageable(id));
     TeamRole role = role(input == null ? null : input.role());
-    ProjectMember m = existing(id, username.trim());
+    String trimmed = username.trim();
+    UserDirectory.User user = userOf(trimmed);
+    ProjectMember m = existing(id, user, trimmed);
     memberService.protectCreator(project, m, role);
     if (m.role == TeamRole.LEAD && role != TeamRole.LEAD) {
       memberService.requireAnotherLead(id);
@@ -142,12 +144,12 @@ public class ProjectTeamResource {
           AuditAction.PROJECT_MEMBER_ROLE,
           AuditTargetType.PROJECT_MEMBER,
           m.subject,
-          username.trim(),
+          user.username(),
           project,
-          "Changed " + username.trim() + "'s role in project " + project.name,
+          "Changed " + user.username() + "'s role in project " + project.name,
           AuditDetails.of("previous", previous.name(), "current", role.name()));
     }
-    return new MemberResponse(username.trim(), role.name());
+    return new MemberResponse(user.username(), role.name());
   }
 
   /**
@@ -164,7 +166,8 @@ public class ProjectTeamResource {
       summary = "Remove project member")
   public Response remove(@PathParam("projectId") Long id, @PathParam("username") String username) {
     Project project = memberService.lockProject(access.manageable(id));
-    ProjectMember m = existing(id, username.trim());
+    String trimmed = username.trim();
+    ProjectMember m = existing(id, userOf(trimmed), trimmed);
     memberService.protectCreator(project, m, null);
     if (m.role == TeamRole.LEAD) {
       memberService.requireAnotherLead(id);
@@ -194,13 +197,12 @@ public class ProjectTeamResource {
     }
   }
 
-  private ProjectMember existing(Long id, String username) {
-    String subject = subjectOf(username);
-    if (subject == null) {
+  private ProjectMember existing(Long id, UserDirectory.User user, String username) {
+    if (user == null) {
       throw notFound("'" + username + "' is not a member of this project");
     }
     ProjectMember m =
-        ProjectMember.<ProjectMember>find("projectId = ?1 and subject = ?2", id, subject)
+        ProjectMember.<ProjectMember>find("projectId = ?1 and subject = ?2", id, user.id())
             .firstResult();
     if (m == null) {
       throw notFound("'" + username + "' is not a member of this project");
@@ -208,11 +210,11 @@ public class ProjectTeamResource {
     return m;
   }
 
-  private String subjectOf(String username) {
+  private UserDirectory.User userOf(String username) {
     try {
-      for (UserDirectory.User u : directory.search(username, 0, 100)) {
+      for (UserDirectory.User u : directory.search(username, 0, 10_000)) {
         if (username.equalsIgnoreCase(u.username())) {
-          return u.id();
+          return u;
         }
       }
       return null;
@@ -222,7 +224,11 @@ public class ProjectTeamResource {
   }
 
   private String usernameOf(String subject) {
-    return directory.find(subject).map(UserDirectory.User::username).orElse("unknown");
+    try {
+      return directory.find(subject).map(UserDirectory.User::username).orElse("unknown");
+    } catch (UserDirectory.UnavailableException e) {
+      throw badGateway(e);
+    }
   }
 
   /**

@@ -644,6 +644,23 @@ describe("ProjectSettings tabs (Team save semantics)", () => {
       ).toBe(true),
     );
   });
+
+  it("saves Team changes even when General tab fields are invalid", async () => {
+    const calls = [];
+    const api = apiMock(calls, led, { membersAfter: ledAfterSave });
+    renderUnified(api);
+    fireEvent.change(screen.getByLabelText("Project name"), {
+      target: { value: "" },
+    });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Team" }));
+    await screen.findAllByText(/member/i);
+    await choose("Role for member", "lead");
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(await screen.findByText("Team saved.")).toBeTruthy();
+    expect(
+      calls.some(([m, p]) => m === "PUT" && p === "/projects/1/team/member"),
+    ).toBe(true);
+  });
 });
 
 describe("ProjectSettings team assignment", () => {

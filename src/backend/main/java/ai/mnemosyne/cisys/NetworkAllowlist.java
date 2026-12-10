@@ -112,6 +112,15 @@ record NetworkAllowlist(List<String> entries) {
           throw protectedEntry(entry);
         }
       }
+      // Also reject IPv6 supernets (prefix < 96) that cover the IPv4-mapped ::ffff:0:0/96 range.
+      if (cidr.network().length == 16 && cidr.prefix() < 96) {
+        byte[] mapped = new byte[16];
+        mapped[10] = (byte) 0xFF;
+        mapped[11] = (byte) 0xFF;
+        if (cidr.contains(mapped)) {
+          throw protectedEntry(entry);
+        }
+      }
       return entry;
     }
     InetAddress literal = literal(entry);

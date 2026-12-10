@@ -446,7 +446,7 @@ function AppPage() {
 
   const settingsProject =
     projectSettings && projectName !== null
-      ? projects.find((p) => p.name === projectName)
+      ? projects.find((p) => p.name.toLowerCase() === projectName.toLowerCase())
       : null;
   const canEditSettings =
     settingsProject != null &&
@@ -559,7 +559,9 @@ function AppPage() {
   const canDelete = () => isAdmin;
   const canEdit = (project) => canManageProject(team.get(project.id), isAdmin);
   const viewedProject =
-    projectName !== null ? projects.find((p) => p.name === projectName) : null;
+    projectName !== null
+      ? projects.find((p) => p.name.toLowerCase() === projectName.toLowerCase())
+      : null;
   const canStartBuilds =
     viewedProject != null &&
     canBuildProject(team.get(viewedProject.id), isAdmin);

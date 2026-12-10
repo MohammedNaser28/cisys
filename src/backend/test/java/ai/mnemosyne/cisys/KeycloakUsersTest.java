@@ -26,6 +26,8 @@ class KeycloakUsersTest {
   private HttpServer keycloak;
   private String lastPath;
   private int tokenStatus = 200;
+  private int tokenCalls = 0;
+  private boolean requireSecondToken = false;
   private String listResponse = "[{\"id\":\"sub-123\",\"username\":\"ahmed\"}]";
   private String userResponse = "{\"id\":\"sub-123\",\"username\":\"ahmed\"}";
 
@@ -35,8 +37,10 @@ class KeycloakUsersTest {
     keycloak.createContext(
         "/realms/cisys/protocol/openid-connect/token",
         exchange -> {
+          tokenCalls++;
           byte[] body =
-              "{\"access_token\":\"abc\",\"expires_in\":60}".getBytes(StandardCharsets.UTF_8);
+              ("{\"access_token\":\"tok-" + tokenCalls + "\",\"expires_in\":60}")
+                  .getBytes(StandardCharsets.UTF_8);
           exchange.sendResponseHeaders(tokenStatus, body.length);
           try (OutputStream out = exchange.getResponseBody()) {
             out.write(body);
@@ -45,6 +49,12 @@ class KeycloakUsersTest {
     keycloak.createContext(
         "/admin/realms/cisys/users",
         exchange -> {
+          if (requireSecondToken
+              && !"Bearer tok-2".equals(exchange.getRequestHeaders().getFirst("Authorization"))) {
+            exchange.sendResponseHeaders(401, 0);
+            exchange.close();
+            return;
+          }
           String path = exchange.getRequestURI().toString();
           if (path.equals("/admin/realms/cisys/users")
               || path.startsWith("/admin/realms/cisys/users?")) {
@@ -116,5 +126,12 @@ class KeycloakUsersTest {
   void refusedClientFailsLoudly() {
     tokenStatus = 401;
     assertThrows(UserDirectory.UnavailableException.class, () -> users().subjectOf("ahmed"));
+  }
+
+  @Test
+  void retriesOnceOnUnauthorizedToken() {
+    requireSecondToken = true;
+    assertEquals("sub-123", users().subjectOf("ahmed"));
+    assertEquals(2, tokenCalls);
   }
 }

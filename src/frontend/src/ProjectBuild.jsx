@@ -91,6 +91,8 @@ export default function ProjectBuild({
 }) {
   // undefined while loading.
   const [build, setBuild] = useState(undefined);
+  const buildRef = useRef(undefined);
+  buildRef.current = build;
   const [error, setError] = useState("");
   const [pinning, setPinning] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -165,12 +167,24 @@ export default function ProjectBuild({
     requestRef.current += 1;
     setBuild(undefined);
     setError("");
+    const isActive = () =>
+      buildRef.current === undefined ||
+      buildRef.current.status === "QUEUED" ||
+      buildRef.current.status === "RUNNING";
     const initial = setTimeout(loadBuild, 0);
-    const timer = setInterval(loadBuild, 5000);
+    const timer = setInterval(() => {
+      if (document.hidden || !isActive()) return;
+      void loadBuild();
+    }, 5000);
+    const onVisibility = () => {
+      if (!document.hidden && isActive()) void loadBuild();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
     return () => {
       requestRef.current += 1;
       clearTimeout(initial);
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, [loadBuild]);
 

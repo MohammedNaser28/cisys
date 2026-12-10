@@ -314,7 +314,9 @@ public class BuildRunner {
   void persistCompletion(Completion r) {
     int updated =
         Build.update(
-            "status = case when cancelRequested = true then ?9 else ?1 end, revision = ?2, exitCode = ?3, imageDigest = ?4, logTruncated = ?5, finishedAt = ?6 where id = ?7 and status = ?8",
+            "status = case when cancelRequested = true then ?9 else ?1 end, revision = ?2,"
+                + " exitCode = case when cancelRequested = true then null else ?3 end,"
+                + " imageDigest = ?4, logTruncated = ?5, finishedAt = ?6 where id = ?7 and status = ?8",
             r.status(),
             r.revision(),
             r.exitCode(),
@@ -1837,7 +1839,8 @@ public class BuildRunner {
         continue;
       }
       String name = f[0] + ":" + f[1];
-      if (name.matches(AllowedImage.PATTERN)) {
+      if (!f[0].matches("(localhost/)?cisys-build-[0-9]+(-prepare|-base)?")
+          && name.matches(AllowedImage.PATTERN)) {
         images.putIfAbsent(name, new LocalImage(name, f[2], f[3], f[4]));
       }
     }

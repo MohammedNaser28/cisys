@@ -290,4 +290,28 @@ describe("ProjectMembers (staged)", () => {
     renderCard({ members: [] });
     expect(screen.getByText("No members yet")).toBeTruthy();
   });
+
+  it("allows typing a username manually and triggers search callback", () => {
+    const onSearchUsers = vi.fn();
+    const Harness = () => {
+      const [draft, setDraft] = useState(() => toMap(led));
+      return (
+        <ProjectMembers
+          original={led}
+          draft={draft}
+          users={["lead", "member"]}
+          onSearchUsers={onSearchUsers}
+          onDraftChange={setDraft}
+          user={leadUser}
+          isAdmin={false}
+          busy={false}
+        />
+      );
+    };
+    render(<Harness />);
+    const input = screen.getByLabelText("Find or enter username");
+    fireEvent.change(input, { target: { value: "member2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+    expect(screen.getByText("member2")).toBeTruthy();
+  });
 });

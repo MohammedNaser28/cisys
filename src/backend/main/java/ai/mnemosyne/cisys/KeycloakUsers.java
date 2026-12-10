@@ -275,21 +275,11 @@ public class KeycloakUsers implements UserDirectory {
 
   private HttpResponse<String> call(String method, String path, JsonNode body) {
     try {
-      HttpRequest.Builder request =
-          HttpRequest.newBuilder(URI.create(keycloakUrl + "/admin/realms/" + realm + path))
-              .timeout(TIMEOUT)
-              .header("Authorization", "Bearer " + token())
-              .header("Content-Type", "application/json");
-      request.method(
-          method,
-          body == null
-              ? HttpRequest.BodyPublishers.noBody()
-              : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
-      HttpResponse<String> response =
-          client.send(request.build(), HttpResponse.BodyHandlers.ofString());
-      // A restarted Keycloak no longer accepts the cached token; fetch a new one next time.
+      HttpResponse<String> response = sendOnce(method, path, body);
+      // A restarted Keycloak no longer accepts the cached token; refresh and retry once.
       if (response.statusCode() == 401) {
         forgetToken();
+        response = sendOnce(method, path, body);
       }
       return response;
     } catch (InterruptedException e) {
@@ -299,6 +289,21 @@ public class KeycloakUsers implements UserDirectory {
       LOG.warnf("Keycloak is unreachable: %s", e.toString());
       throw new UnavailableException("Keycloak is unreachable");
     }
+  }
+
+  private HttpResponse<String> sendOnce(String method, String path, JsonNode body)
+      throws IOException, InterruptedException {
+    HttpRequest.Builder request =
+        HttpRequest.newBuilder(URI.create(keycloakUrl + "/admin/realms/" + realm + path))
+            .timeout(TIMEOUT)
+            .header("Authorization", "Bearer " + token())
+            .header("Content-Type", "application/json");
+    request.method(
+        method,
+        body == null
+            ? HttpRequest.BodyPublishers.noBody()
+            : HttpRequest.BodyPublishers.ofString(json.writeValueAsString(body)));
+    return client.send(request.build(), HttpResponse.BodyHandlers.ofString());
   }
 
   private synchronized void forgetToken() {

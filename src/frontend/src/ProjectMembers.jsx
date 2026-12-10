@@ -6,9 +6,10 @@
  *   OF THIS PROGRAM CONSTITUTES RECIPIENT'S ACCEPTANCE OF THIS AGREEMENT.
  */
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { RotateCw, Trash2, Users, UserPlus } from "lucide-react";
 import { Button } from "./components/ui/button";
+import { Input } from "./components/ui/input";
 import { Label } from "./components/ui/label";
 import { Badge } from "./components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "./components/ui/card";
@@ -36,6 +37,7 @@ export default function ProjectMembers({
   original, // server members or null while loading: [{username, role}]
   draft, // Map(lowercase -> {username, role}), the desired end state
   users, // usernames that can be added, or null while loading
+  onSearchUsers, // optional (query: string) => void
   onDraftChange, // (nextDraft: Map) => void
   loadError, // string | "" — the list itself failed to load
   user,
@@ -45,10 +47,17 @@ export default function ProjectMembers({
   onRetry, // () => void — re-fetch members after a load failure
 }) {
   const [name, setName] = useState("");
+  const [typedName, setTypedName] = useState("");
   const [role, setRole] = useState("MEMBER");
   const [addError, setAddError] = useState("");
   // The server member whose removal awaits confirmation in the pop-up, or null.
   const [confirmRemove, setConfirmRemove] = useState(null);
+
+  useEffect(() => {
+    if (!onSearchUsers || !typedName.trim()) return;
+    const timer = setTimeout(() => onSearchUsers(typedName), 200);
+    return () => clearTimeout(timer);
+  }, [onSearchUsers, typedName]);
 
   const originalMap = toMap(original ?? []);
   const selfKey = key(user?.username ?? "");
@@ -109,7 +118,7 @@ export default function ProjectMembers({
   function addPending(event) {
     event.preventDefault();
     if (!draft || !canManage || busy) return;
-    const username = name.trim();
+    const username = (typedName || name).trim();
     if (!username) return setAddError("Select a user.");
     const k = key(username);
     if (draft.has(k)) {
@@ -120,6 +129,7 @@ export default function ProjectMembers({
     next.set(k, { username, role });
     onDraftChange?.(next);
     setName("");
+    setTypedName("");
     setRole("MEMBER");
     setAddError("");
   }
@@ -215,6 +225,7 @@ export default function ProjectMembers({
                 disabled={busy || available.length === 0}
                 onValueChange={(value) => {
                   setName(value);
+                  setTypedName("");
                   setAddError("");
                 }}
               >
@@ -237,6 +248,21 @@ export default function ProjectMembers({
                   ))}
                 </SelectContent>
               </Select>
+              <Input
+                className="mt-2"
+                aria-label="Find or enter username"
+                placeholder="Or search / type username"
+                autoComplete="off"
+                spellCheck={false}
+                value={typedName}
+                disabled={busy}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  setTypedName(value);
+                  if (value) setName("");
+                  setAddError("");
+                }}
+              />
               {addError && (
                 <p className="member-add-error" role="alert">
                   {addError}
@@ -261,7 +287,7 @@ export default function ProjectMembers({
             <Button
               type="submit"
               size="icon"
-              disabled={busy || !name.trim()}
+              disabled={busy || !(typedName.trim() || name.trim())}
               title="Add member"
               aria-label="Add member"
             >

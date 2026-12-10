@@ -215,6 +215,27 @@ export default function ProjectSettings({
     };
   }, [tab, api, repoSnapshot.name, branches]);
 
+  async function searchUsers(query) {
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    try {
+      const page = await api(
+        `/users?search=${encodeURIComponent(trimmed)}&first=0&max=${USERS_PAGE}`,
+      );
+      const found = Array.isArray(page?.users)
+        ? page.users.map((u) => u.username).filter(Boolean)
+        : [];
+      if (found.length === 0) return;
+      setUsers((prev) => {
+        const existing = new Set((prev ?? []).map((u) => u.toLowerCase()));
+        const added = found.filter((u) => !existing.has(u.toLowerCase()));
+        return added.length > 0 ? [...(prev ?? []), ...added] : prev;
+      });
+    } catch {
+      // Project LEADs with a global member role cannot query /users; manual username entry still works.
+    }
+  }
+
   const repoDirty =
     name !== repoSnapshot.name ||
     url !== repoSnapshot.url ||
@@ -630,8 +651,9 @@ export default function ProjectSettings({
           tabDirty ? (
             <>
               <Button
-                type="submit"
-                form="project-settings-form"
+                type={tab === "general" ? "submit" : "button"}
+                form={tab === "general" ? "project-settings-form" : undefined}
+                onClick={tab === "general" ? undefined : submit}
                 size="icon"
                 disabled={busy}
                 title="Save changes"
@@ -808,6 +830,7 @@ export default function ProjectSettings({
             original={originalMembers}
             draft={draftMembers}
             users={users}
+            onSearchUsers={searchUsers}
             onDraftChange={(next) => {
               setSuccess("");
               setDraftMembers(next);

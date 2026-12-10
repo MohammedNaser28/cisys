@@ -39,9 +39,9 @@ export default function ImagesPanel({ api, onSaved }) {
       setLoading(false);
     }
   }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function toggle(name) {
@@ -118,7 +118,7 @@ export default function ImagesPanel({ api, onSaved }) {
         next.delete(name);
         return next;
       });
-      onSaved?.(await api("/images"));
+      if (onSaved) onSaved(await api("/images"));
       setNotice(`Removed ${name}.`);
     } catch (e) {
       setError(e.message);
