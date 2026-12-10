@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -21,7 +20,7 @@ import java.util.Set;
 
 /** A build. Its log is a large object in the unmapped logoid column, see {@link BuildLogs}. */
 @Entity
-public class Build extends PanacheEntity {
+public class Build extends IdentifiedEntity {
   public Long projectId;
 
   /** Shown to users; counts up within the project, while the id stays internal. */

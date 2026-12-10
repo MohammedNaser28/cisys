@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
@@ -20,7 +19,7 @@ import java.time.Instant;
  * pull requests that already exist.
  */
 @Entity
-public class ProjectPullRequest extends PanacheEntity {
+public class ProjectPullRequest extends IdentifiedEntity {
   @Column(nullable = false)
   public Long projectId;
 

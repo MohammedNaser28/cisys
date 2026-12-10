@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.util.LinkedHashMap;
@@ -19,7 +18,7 @@ import java.util.Map;
  * that runs it and the variables it needs, such as the path to a tool.
  */
 @Entity
-public class ReportPlugin extends PanacheEntity {
+public class ReportPlugin extends IdentifiedEntity {
   /** The report type's key under a workflow's {@code reports}. */
   @Column(nullable = false, length = 50, unique = true)
   public String type;

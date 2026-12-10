@@ -97,8 +97,8 @@ class BuildIntegrityTest {
             Build.getEntityManager()
                 .createNativeQuery(
                     "insert into project"
-                        + " (id, name, ownersubject, privaterepository, repositoryurl, buildcounter)"
-                        + " values (nextval('project_seq'), ?1, 'integrity-owner', false, ?2, ?3)"
+                        + " (name, ownersubject, privaterepository, repositoryurl, buildcounter)"
+                        + " values (?1, 'integrity-owner', false, ?2, ?3)"
                         + " returning id")
                 .setParameter(1, n)
                 .setParameter(2, "https://github.com/octocat/" + n + ".git")
@@ -118,10 +118,10 @@ class BuildIntegrityTest {
             Build.getEntityManager()
                 .createNativeQuery(
                     "insert into build"
-                        + " (id, finishedat, projectid, requestedby, revision, startedat, status,"
+                        + " (finishedat, projectid, requestedby, revision, startedat, status,"
                         + "  branch, logtruncated, exitcode, pinned, cancelrequested,"
                         + "  requestedat, number, trigger)"
-                        + " values (nextval('build_seq'), null, ?1, 'integrity-user', 'rev', now(),"
+                        + " values (null, ?1, 'integrity-user', 'rev', now(),"
                         + "  ?2, 'main', false, ?3, false, false, now(), ?4, ?5)"
                         + " returning id")
                 .setParameter(1, projectId)

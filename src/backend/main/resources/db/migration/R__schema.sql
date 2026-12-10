@@ -4,8 +4,49 @@
 
 CREATE EXTENSION IF NOT EXISTS lo;
 
+-- Primary keys are identity columns, so a row is inserted without an id and PostgreSQL assigns it.
+-- A database created by an earlier release still has the Hibernate sequences and a plain bigint
+-- column, so convert each table once: drop the sequence default if one is there, add GENERATED
+-- ALWAYS AS IDENTITY, and start the identity above the highest id the table already holds. Tables
+-- created below get their identity in CREATE TABLE, and a table this release has not created yet is
+-- skipped, so this runs on fresh and existing databases alike. settings and branding keep a plain
+-- bigint: their row is written with the explicit id 1, which GENERATED ALWAYS would reject, and
+-- they never had a sequence.
+DO $$
+DECLARE
+    target text;
+    has_identity boolean;
+    next_id bigint;
+BEGIN
+    FOREACH target IN ARRAY ARRAY['team', 'teammember', 'project', 'build', 'networkhost',
+                                  'projectbranch', 'buildschedule', 'projectmember',
+                                  'projectpullrequest', 'buildcomment', 'buildreport', 'article',
+                                  'auditevent', 'reportplugin', 'projectwebhook', 'webhookdelivery']
+    LOOP
+        IF to_regclass(target) IS NULL THEN
+            CONTINUE;
+        END IF;
+        SELECT a.attidentity <> '' INTO has_identity
+          FROM pg_attribute a
+         WHERE a.attrelid = to_regclass(target) AND a.attname = 'id' AND a.attnum > 0
+           AND NOT a.attisdropped;
+        IF has_identity IS NULL THEN
+            CONTINUE;
+        END IF;
+        IF has_identity THEN
+            EXECUTE format('DROP SEQUENCE IF EXISTS %I', target || '_seq');
+            CONTINUE;
+        END IF;
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN id DROP DEFAULT', target);
+        EXECUTE format('SELECT coalesce(max(id), 0) + 1 FROM %I', target) INTO next_id;
+        EXECUTE format('ALTER TABLE %I ALTER COLUMN id ADD GENERATED ALWAYS AS IDENTITY (START WITH %s)', target, next_id);
+        EXECUTE format('DROP SEQUENCE IF EXISTS %I', target || '_seq');
+    END LOOP;
+END $$;
+
+
 CREATE TABLE IF NOT EXISTS team (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     name character varying(100) NOT NULL,
     ownersubject character varying(255) NOT NULL,
     tokensecret bytea,
@@ -16,7 +57,6 @@ CREATE TABLE IF NOT EXISTS team (
     CONSTRAINT uk_team_name UNIQUE (name)
 );
 
-CREATE SEQUENCE IF NOT EXISTS team_seq START WITH 1 INCREMENT BY 50;
 
 DO $$
 DECLARE
@@ -43,7 +83,7 @@ END $$;
 CREATE UNIQUE INDEX IF NOT EXISTS uk_team_name_lower ON team (lower(name));
 
 CREATE TABLE IF NOT EXISTS teammember (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     teamid bigint NOT NULL,
     subject character varying(255) NOT NULL,
     role character varying(16) NOT NULL DEFAULT 'MEMBER',
@@ -54,10 +94,9 @@ CREATE TABLE IF NOT EXISTS teammember (
     CONSTRAINT teammember_role_check CHECK (role IN ('MEMBER', 'LEAD'))
 );
 CREATE INDEX IF NOT EXISTS teammember_subject ON teammember (subject);
-CREATE SEQUENCE IF NOT EXISTS teammember_seq START WITH 1 INCREMENT BY 50;
 
 CREATE TABLE IF NOT EXISTS project (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     name character varying(100) NOT NULL,
     ownersubject character varying(255) NOT NULL,
     privaterepository boolean NOT NULL,
@@ -104,10 +143,9 @@ END $$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uk_project_name_lower ON project (lower(name));
 
-CREATE SEQUENCE IF NOT EXISTS project_seq START WITH 1 INCREMENT BY 50;
 
 CREATE TABLE IF NOT EXISTS build (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     finishedat timestamp(6) with time zone,
     projectid bigint,
     requestedby character varying(255),
@@ -117,7 +155,6 @@ CREATE TABLE IF NOT EXISTS build (
     CONSTRAINT build_pkey PRIMARY KEY (id)
 );
 
-CREATE SEQUENCE IF NOT EXISTS build_seq START WITH 1 INCREMENT BY 50;
 
 -- Added separately so that existing databases gain the columns.
 ALTER TABLE build ADD COLUMN IF NOT EXISTS branch character varying(255);
@@ -193,7 +230,7 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS maxconcurrentbuilds integer;
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS maxqueuedbuilds integer;
 -- Destinations build steps may reach through the egress proxy; no rows means no network.
 CREATE TABLE IF NOT EXISTS networkhost (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     name character varying(100) NOT NULL,
     host character varying(253) NOT NULL,
     createdby character varying(255) NOT NULL,
@@ -201,15 +238,14 @@ CREATE TABLE IF NOT EXISTS networkhost (
     CONSTRAINT networkhost_pkey PRIMARY KEY (id),
     CONSTRAINT networkhost_host_key UNIQUE (host)
 );
-CREATE SEQUENCE IF NOT EXISTS networkhost_seq START WITH 1 INCREMENT BY 50;
 
 -- The allowlist used to be one text column on settings, one entry per line.
 DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.columns
                WHERE table_schema = current_schema() AND table_name = 'settings' AND column_name = 'networkallowlist') THEN
-        INSERT INTO networkhost (id, name, host, createdby, createdat)
-        SELECT nextval('networkhost_seq'), entry, entry, 'migration', now()
+        INSERT INTO networkhost (name, host, createdby, createdat)
+        SELECT entry, entry, 'migration', now()
         FROM (SELECT DISTINCT btrim(unnest(string_to_array(networkallowlist, E'\n'))) AS entry FROM settings) entries
         WHERE entry <> ''
         ON CONFLICT (host) DO NOTHING;
@@ -320,18 +356,17 @@ ALTER TABLE settings ADD COLUMN IF NOT EXISTS pollintervalseconds integer;
 
 -- The last commit queued for each watched branch. A missing row seeds the tip without building.
 CREATE TABLE IF NOT EXISTS projectbranch (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     projectid bigint NOT NULL,
     branch character varying(255) NOT NULL,
     lastseenrevision character varying(64) NOT NULL,
     CONSTRAINT projectbranch_pkey PRIMARY KEY (id),
     CONSTRAINT uk_projectbranch UNIQUE (projectid, branch)
 );
-CREATE SEQUENCE IF NOT EXISTS projectbranch_seq START WITH 1 INCREMENT BY 50;
 
 -- Cron schedules that build a branch tip; nextrunat is the next time each one is due.
 CREATE TABLE IF NOT EXISTS buildschedule (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     projectid bigint NOT NULL,
     branch character varying(255) NOT NULL,
     cron character varying(100) NOT NULL,
@@ -340,7 +375,6 @@ CREATE TABLE IF NOT EXISTS buildschedule (
     CONSTRAINT buildschedule_pkey PRIMARY KEY (id),
     CONSTRAINT buildschedule_project FOREIGN KEY (projectid) REFERENCES project (id) ON DELETE CASCADE
 );
-CREATE SEQUENCE IF NOT EXISTS buildschedule_seq START WITH 1 INCREMENT BY 50;
 CREATE INDEX IF NOT EXISTS buildschedule_nextrunat ON buildschedule (nextrunat);
 CREATE INDEX IF NOT EXISTS buildschedule_project ON buildschedule (projectid);
 
@@ -354,7 +388,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS build_project_poll_revision
 -- Users assigned to a project, by Keycloak subject; the users themselves live in Keycloak.
 -- A project member is either a MEMBER (read the project) or a LEAD (MEMBER + manage its membership and settings).
 CREATE TABLE IF NOT EXISTS projectmember (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     projectid bigint NOT NULL,
     subject character varying(255) NOT NULL,
     role character varying(16) NOT NULL DEFAULT 'MEMBER',
@@ -365,7 +399,6 @@ CREATE TABLE IF NOT EXISTS projectmember (
     CONSTRAINT projectmember_role_check CHECK (role IN ('MEMBER', 'LEAD'))
 );
 CREATE INDEX IF NOT EXISTS projectmember_subject ON projectmember (subject);
-CREATE SEQUENCE IF NOT EXISTS projectmember_seq START WITH 1 INCREMENT BY 50;
 
 -- Pull request and merge request builds are opt-in and off by default.
 ALTER TABLE settings ADD COLUMN IF NOT EXISTS pullrequestsenabled boolean NOT NULL DEFAULT false;
@@ -435,7 +468,7 @@ CREATE INDEX IF NOT EXISTS build_project_revision ON build (projectid, revision)
 -- The last head discovered for each pull request. The submitted revision is stored separately so
 -- deleting an old build through retention can never make the same head build twice.
 CREATE TABLE IF NOT EXISTS projectpullrequest (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     projectid bigint NOT NULL,
     number integer NOT NULL,
     lastseenrevision character varying(64),
@@ -446,7 +479,6 @@ CREATE TABLE IF NOT EXISTS projectpullrequest (
     CONSTRAINT projectpullrequest_pkey PRIMARY KEY (id),
     CONSTRAINT projectpullrequest_project_number UNIQUE (projectid, number)
 );
-CREATE SEQUENCE IF NOT EXISTS projectpullrequest_seq START WITH 1 INCREMENT BY 50;
 -- Upgrades a projectmember table created before membership roles existed: rows gain the default MEMBER role.
 ALTER TABLE projectmember ADD COLUMN IF NOT EXISTS role character varying(16) NOT NULL DEFAULT 'MEMBER';
 ALTER TABLE projectmember ADD COLUMN IF NOT EXISTS createdat timestamp(6) with time zone NOT NULL DEFAULT now();
@@ -459,7 +491,7 @@ END $$;
 
 -- Comments on a build, by Keycloak subject. They go with the build, including bulk deletes.
 CREATE TABLE IF NOT EXISTS buildcomment (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     buildid bigint NOT NULL,
     authorsubject character varying(255) NOT NULL,
     body character varying(10000) NOT NULL,
@@ -469,11 +501,10 @@ CREATE TABLE IF NOT EXISTS buildcomment (
     CONSTRAINT buildcomment_build FOREIGN KEY (buildid) REFERENCES build (id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS buildcomment_build ON buildcomment (buildid);
-CREATE SEQUENCE IF NOT EXISTS buildcomment_seq START WITH 1 INCREMENT BY 50;
 
 -- Reports a build's workflow asked for, in workflow order. They go with the build.
 CREATE TABLE IF NOT EXISTS buildreport (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     buildid bigint NOT NULL,
     type character varying(50) NOT NULL,
     name character varying(200) NOT NULL,
@@ -486,7 +517,6 @@ CREATE TABLE IF NOT EXISTS buildreport (
     CONSTRAINT buildreport_format_check CHECK (format IN ('TEXT', 'HTML'))
 );
 CREATE INDEX IF NOT EXISTS buildreport_build ON buildreport (buildid);
-CREATE SEQUENCE IF NOT EXISTS buildreport_seq START WITH 1 INCREMENT BY 50;
 
 -- Files a build's workflow listed under artifacts, each in a large object. They go with the build,
 -- and the lo_manage trigger unlinks the content. Only BuildArtifacts reads and writes them.
@@ -522,7 +552,7 @@ END $$;
 
 -- Markdown articles, readable by anyone.
 CREATE TABLE IF NOT EXISTS article (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     title character varying(200) NOT NULL,
     body character varying(100000) NOT NULL,
     authorsubject character varying(255) NOT NULL,
@@ -531,14 +561,13 @@ CREATE TABLE IF NOT EXISTS article (
     CONSTRAINT article_pkey PRIMARY KEY (id)
 );
 CREATE INDEX IF NOT EXISTS article_updated ON article (updatedat DESC, id DESC);
-CREATE SEQUENCE IF NOT EXISTS article_seq START WITH 1 INCREMENT BY 50;
 
 -- Administrative and security-sensitive actions. Rows are append-only from the application's
 -- point of view: there are no foreign keys, so a record survives the deletion of its target, and
 -- the actor and project names are snapshots taken when the action happened. Details is an
 -- allowlisted, redacted JSON object; it never holds passwords, tokens, image data or build logs.
 CREATE TABLE IF NOT EXISTS auditevent (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     occurredat timestamp(6) with time zone NOT NULL,
     action character varying(60) NOT NULL,
     outcome character varying(16) NOT NULL,
@@ -558,7 +587,6 @@ CREATE TABLE IF NOT EXISTS auditevent (
     statuscode integer,
     CONSTRAINT auditevent_pkey PRIMARY KEY (id)
 );
-CREATE SEQUENCE IF NOT EXISTS auditevent_seq START WITH 1 INCREMENT BY 50;
 CREATE INDEX IF NOT EXISTS auditevent_occurredat ON auditevent (occurredat DESC, id DESC);
 CREATE INDEX IF NOT EXISTS auditevent_actor ON auditevent (actorsubject);
 CREATE INDEX IF NOT EXISTS auditevent_action ON auditevent (action);
@@ -568,19 +596,18 @@ CREATE INDEX IF NOT EXISTS auditevent_target ON auditevent (targettype, targetid
 
 -- How an admin configured a report type: the class that runs it and its variables, one key=value per line.
 CREATE TABLE IF NOT EXISTS reportplugin (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     type character varying(50) NOT NULL,
     classname character varying(255) NOT NULL,
     variables text NOT NULL DEFAULT '',
     CONSTRAINT reportplugin_pkey PRIMARY KEY (id),
     CONSTRAINT reportplugin_type_key UNIQUE (type)
 );
-CREATE SEQUENCE IF NOT EXISTS reportplugin_seq START WITH 1 INCREMENT BY 50;
 
 -- Webhooks a project LEAD configured. The signing secret is encrypted with CredentialCipher,
 -- bound to the project, so a database copy alone cannot sign payloads.
 CREATE TABLE IF NOT EXISTS projectwebhook (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     projectid bigint NOT NULL,
     url character varying(2048) NOT NULL,
     encryptedsecret bytea NOT NULL,
@@ -592,12 +619,11 @@ CREATE TABLE IF NOT EXISTS projectwebhook (
     CONSTRAINT projectwebhook_project FOREIGN KEY (projectid) REFERENCES project (id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS projectwebhook_project ON projectwebhook (projectid);
-CREATE SEQUENCE IF NOT EXISTS projectwebhook_seq START WITH 1 INCREMENT BY 50;
 
 -- One row per webhook and build event: written with the build result, then sent and retried by
 -- WebhookDispatcher. Rows go with their webhook or build.
 CREATE TABLE IF NOT EXISTS webhookdelivery (
-    id bigint NOT NULL,
+    id bigint GENERATED ALWAYS AS IDENTITY,
     webhookid bigint NOT NULL,
     buildid bigint NOT NULL,
     event character varying(20) NOT NULL,
@@ -618,7 +644,5 @@ CREATE TABLE IF NOT EXISTS webhookdelivery (
 CREATE INDEX IF NOT EXISTS webhookdelivery_pending ON webhookdelivery (nextattemptat) WHERE status = 'PENDING';
 CREATE INDEX IF NOT EXISTS webhookdelivery_webhook ON webhookdelivery (webhookid, id DESC);
 CREATE INDEX IF NOT EXISTS webhookdelivery_build ON webhookdelivery (buildid);
-CREATE SEQUENCE IF NOT EXISTS webhookdelivery_seq START WITH 1 INCREMENT BY 50;
-
 -- Ensure the singleton settings row exists so pessimistic locks always have a row to lock.
 INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;

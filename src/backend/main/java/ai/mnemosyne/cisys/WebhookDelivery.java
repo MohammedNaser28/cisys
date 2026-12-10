@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.AttributeConverter;
 import jakarta.persistence.Column;
 import jakarta.persistence.Convert;
@@ -20,7 +19,7 @@ import java.time.Instant;
 
 /** One event for one webhook, kept as an outbox row until it is delivered or given up. */
 @Entity
-public class WebhookDelivery extends PanacheEntity {
+public class WebhookDelivery extends IdentifiedEntity {
   /** What happened to the build, sent as {@code event} and the event header. */
   public enum Event {
     PASSED("build.passed"),

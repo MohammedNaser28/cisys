@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
@@ -16,7 +15,7 @@ import java.util.List;
 
 /** A markdown article, for example a FAQ entry. Anyone may read it. */
 @Entity
-public class Article extends PanacheEntity {
+public class Article extends IdentifiedEntity {
   /** The longest title, in characters. */
   public static final int MAX_TITLE = 200;
 

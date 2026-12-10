@@ -202,8 +202,8 @@ class ProjectResourceTest {
                   "CREATE FUNCTION test_project_insert_race() RETURNS trigger "
                       + "LANGUAGE plpgsql AS $$ BEGIN "
                       + "IF pg_trigger_depth() = 1 THEN "
-                      + "INSERT INTO project (id, name, ownersubject, privaterepository, repositoryurl) "
-                      + "VALUES (nextval('project_seq'), NEW.name || '-race', NEW.ownersubject, "
+                      + "INSERT INTO project (name, ownersubject, privaterepository, repositoryurl) "
+                      + "VALUES (NEW.name || '-race', NEW.ownersubject, "
                       + "NEW.privaterepository, NEW.repositoryurl); END IF; RETURN NEW; END $$")
               .executeUpdate();
           Project.getEntityManager()
@@ -246,8 +246,8 @@ class ProjectResourceTest {
                   "CREATE FUNCTION test_project_name_insert_race() RETURNS trigger "
                       + "LANGUAGE plpgsql AS $$ BEGIN "
                       + "IF pg_trigger_depth() = 1 THEN "
-                      + "INSERT INTO project (id, name, ownersubject, privaterepository, repositoryurl) "
-                      + "VALUES (nextval('project_seq'), upper(NEW.name), NEW.ownersubject, "
+                      + "INSERT INTO project (name, ownersubject, privaterepository, repositoryurl) "
+                      + "VALUES (upper(NEW.name), NEW.ownersubject, "
                       + "NEW.privaterepository, NEW.repositoryurl || '-race'); END IF; RETURN NEW; END $$")
               .executeUpdate();
           Project.getEntityManager()

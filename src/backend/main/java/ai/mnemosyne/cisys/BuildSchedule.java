@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
@@ -19,7 +18,7 @@ import java.time.Instant;
  * burst of missed runs.
  */
 @Entity
-public class BuildSchedule extends PanacheEntity {
+public class BuildSchedule extends IdentifiedEntity {
   @Column(nullable = false)
   public Long projectId;
 

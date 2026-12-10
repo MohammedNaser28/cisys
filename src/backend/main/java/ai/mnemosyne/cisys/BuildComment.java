@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
@@ -16,7 +15,7 @@ import java.util.List;
 
 /** A comment on a build. Only its author may change it; project LEADs and admins may delete it. */
 @Entity
-public class BuildComment extends PanacheEntity {
+public class BuildComment extends IdentifiedEntity {
   /** The longest comment, in characters. */
   public static final int MAX_BODY = 10000;
 

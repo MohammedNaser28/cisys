@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -18,7 +17,7 @@ import java.util.List;
 
 /** A report a build's workflow asked for, see {@link ReportType}. */
 @Entity
-public class BuildReport extends PanacheEntity {
+public class BuildReport extends IdentifiedEntity {
   /** The longest content kept, in characters; longer content is cut and marked truncated. */
   public static final int MAX_CONTENT = 16 * 1024 * 1024;
 

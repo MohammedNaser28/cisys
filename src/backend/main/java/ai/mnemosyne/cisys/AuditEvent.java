@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -25,7 +24,7 @@ import org.hibernate.type.SqlTypes;
  * deleted. Details only holds allowlisted, redacted values; see {@link AuditDetails}.
  */
 @Entity
-public class AuditEvent extends PanacheEntity {
+public class AuditEvent extends IdentifiedEntity {
   @Column(nullable = false)
   public Instant occurredAt;
 

@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -17,7 +16,7 @@ import java.time.Instant;
 
 /** A user assigned to a team, by Keycloak subject. */
 @Entity
-public class TeamMember extends PanacheEntity {
+public class TeamMember extends IdentifiedEntity {
   @Column(nullable = false)
   public Long teamId;
 

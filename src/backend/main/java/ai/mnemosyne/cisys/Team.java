@@ -8,14 +8,13 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
 
 /** A named team of users that may be assigned to projects. */
 @Entity
-public class Team extends PanacheEntity {
+public class Team extends IdentifiedEntity {
   @Column(nullable = false, length = 100, unique = true)
   public String name;
 

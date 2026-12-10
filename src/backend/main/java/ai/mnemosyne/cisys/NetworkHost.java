@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
@@ -18,7 +17,7 @@ import java.time.Instant;
  * &gt; Network. No hosts means no network.
  */
 @Entity
-public class NetworkHost extends PanacheEntity {
+public class NetworkHost extends IdentifiedEntity {
   @Column(nullable = false, length = 100)
   public String name;
 

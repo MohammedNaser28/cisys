@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -24,7 +23,7 @@ import java.util.TreeSet;
  * manage).
  */
 @Entity
-public class ProjectMember extends PanacheEntity {
+public class ProjectMember extends IdentifiedEntity {
   /**
    * The project roles: {@code MEMBER} may view and build; {@code LEAD} manages the project and its
    * team.

@@ -8,14 +8,13 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import java.time.Instant;
 
 /** A URL that receives a signed JSON POST when one of the project's builds finishes. */
 @Entity
-public class ProjectWebhook extends PanacheEntity {
+public class ProjectWebhook extends IdentifiedEntity {
   static final int MAX_PER_PROJECT = 10;
 
   @Column(nullable = false)

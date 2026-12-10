@@ -8,13 +8,12 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 
 /** A Git repository that cisys builds. */
 @Entity
-public class Project extends PanacheEntity {
+public class Project extends IdentifiedEntity {
   @Column(nullable = false, length = 100, unique = true)
   public String name;
 

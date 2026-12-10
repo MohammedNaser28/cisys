@@ -8,7 +8,6 @@
 
 package ai.mnemosyne.cisys;
 
-import io.quarkus.hibernate.orm.panache.PanacheEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 
@@ -18,7 +17,7 @@ import jakarta.persistence.Entity;
  * already built. Removing the row makes the branch seed again on its next sighting.
  */
 @Entity
-public class ProjectBranch extends PanacheEntity {
+public class ProjectBranch extends IdentifiedEntity {
   @Column(nullable = false)
   public Long projectId;
 
