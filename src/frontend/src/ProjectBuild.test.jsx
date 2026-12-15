@@ -134,4 +134,16 @@ describe("ProjectBuild re-run", () => {
     expect(screen.queryByText("Build #5")).toBeNull();
     expect(onNotFound).not.toHaveBeenCalled();
   });
+
+  it("shows Schedule and triggerActor for scheduled builds", async () => {
+    renderBuild({
+      shown: {
+        ...build,
+        trigger: "SCHEDULE",
+        triggerActor: "schedule#7",
+      },
+    });
+    expect(await screen.findByText("Schedule")).toBeTruthy();
+    expect(screen.getByText("schedule#7")).toBeTruthy();
+  });
 });

@@ -10,6 +10,7 @@ const norm = (s) => ({
   branch: (s.branch ?? "").trim(),
   cron: (s.cron ?? "").trim().replace(/\s+/g, " "),
   timeZone: (s.timeZone ?? "").trim() || "UTC",
+  enabled: s.enabled !== false,
 });
 
 /** Draft rows from the server list; each row keeps the server id, new rows have none. */
@@ -37,7 +38,12 @@ export function diffSchedules(original, draft) {
     if (!before) continue;
     const a = norm(before),
       b = norm(row);
-    if (a.branch !== b.branch || a.cron !== b.cron || a.timeZone !== b.timeZone)
+    if (
+      a.branch !== b.branch ||
+      a.cron !== b.cron ||
+      a.timeZone !== b.timeZone ||
+      a.enabled !== b.enabled
+    )
       updates.push({ id: row.id, ...b });
   }
   const deletes = (original ?? [])

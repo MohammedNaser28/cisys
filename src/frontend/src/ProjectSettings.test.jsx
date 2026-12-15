@@ -869,6 +869,9 @@ describe("ProjectSettings schedules", () => {
     cron: "0 2 * * *",
     timeZone: "UTC",
     nextRunAt: "2026-12-01T02:00:00Z",
+    enabled: true,
+    lastFiredAt: "2026-11-30T02:00:00Z",
+    createdBy: "lead",
   };
 
   function scheduleApi(list = [nightly], enabled = true) {
@@ -914,6 +917,7 @@ describe("ProjectSettings schedules", () => {
             branch: "main",
             cron: "30 3 * * 1-5",
             timeZone: "UTC",
+            enabled: true,
           }),
         },
       ],
@@ -925,6 +929,39 @@ describe("ProjectSettings schedules", () => {
             branch: "release",
             cron: "0 0 * * 0",
             timeZone: "Europe/Berlin",
+            enabled: true,
+          }),
+        },
+      ],
+    ]);
+  });
+
+  it("pauses and resumes a schedule and displays metadata", async () => {
+    const api = scheduleApi();
+    renderSettings(api);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Schedules" }));
+    expect(await screen.findByText(/By lead/)).toBeTruthy();
+    expect(screen.queryByText(/Last fired:/)).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Pause schedule 1" }));
+    expect(screen.getByText("Paused")).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Resume schedule 1" }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
+    await screen.findByText("Schedules saved.");
+    const writes = api.mock.calls.filter(([, options]) => options);
+    expect(writes).toEqual([
+      [
+        "/projects/1/schedules/7",
+        {
+          method: "PUT",
+          body: JSON.stringify({
+            branch: "main",
+            cron: "0 2 * * *",
+            timeZone: "UTC",
+            enabled: false,
           }),
         },
       ],
@@ -1063,6 +1100,25 @@ describe("ProjectSettings schedules", () => {
       expect(api).toHaveBeenCalledWith("/projects/1/schedules"),
     );
     expect(screen.queryByRole("tab", { name: "Schedules" })).toBeNull();
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "General",
+      "Team",
+      "Secrets",
+      "Webhooks",
+    ]);
+  });
+
+  it("places the Schedules tab directly after Secrets", async () => {
+    const api = scheduleApi([nightly], true);
+    renderSettings(api);
+    await screen.findByRole("tab", { name: "Schedules" });
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+      "General",
+      "Team",
+      "Secrets",
+      "Schedules",
+      "Webhooks",
+    ]);
   });
 
   it("discards staged schedule changes", async () => {

@@ -39,12 +39,60 @@ describe("diffSchedules", () => {
     ];
     expect(diffSchedules([a, b], draft)).toEqual({
       creates: [
-        { key: "new1", branch: "x", cron: "* * * * *", timeZone: "Asia/Dubai" },
+        {
+          key: "new1",
+          branch: "x",
+          cron: "* * * * *",
+          timeZone: "Asia/Dubai",
+          enabled: true,
+        },
       ],
       updates: [
-        { id: 1, branch: "release", cron: "0 2 * * *", timeZone: "UTC" },
+        {
+          id: 1,
+          branch: "release",
+          cron: "0 2 * * *",
+          timeZone: "UTC",
+          enabled: true,
+        },
       ],
       deletes: [2],
+      changed: true,
+    });
+  });
+
+  it("detects pause and resume changes", () => {
+    const paused = { ...a, enabled: false };
+    expect(
+      diffSchedules([a], [{ ...toDraft([a])[0], enabled: false }]),
+    ).toEqual({
+      creates: [],
+      updates: [
+        {
+          id: 1,
+          branch: "main",
+          cron: "0 2 * * *",
+          timeZone: "UTC",
+          enabled: false,
+        },
+      ],
+      deletes: [],
+      changed: true,
+    });
+    expect(
+      diffSchedules([paused], [{ ...toDraft([paused])[0], enabled: true }]),
+    ).toEqual({
+      creates: [],
+      updates: [
+        {
+          id: 1,
+          branch: "main",
+          cron: "0 2 * * *",
+          timeZone: "UTC",
+          enabled: true,
+        },
+      ],
+      deletes: [],
       changed: true,
     });
   });

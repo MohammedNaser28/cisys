@@ -25,6 +25,8 @@ public enum AuditAction {
   PROJECT_TEAM_UPDATE("project.team.update"),
   PROJECT_SCHEDULE_CREATE("project.schedule.create"),
   PROJECT_SCHEDULE_UPDATE("project.schedule.update"),
+  PROJECT_SCHEDULE_PAUSE("project.schedule.pause"),
+  PROJECT_SCHEDULE_RESUME("project.schedule.resume"),
   PROJECT_SCHEDULE_DELETE("project.schedule.delete"),
   TEAM_CREATE("team.create"),
   TEAM_UPDATE("team.update"),

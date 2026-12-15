@@ -13,6 +13,9 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.notNullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
@@ -33,6 +36,8 @@ class BuildScheduleResourceTest {
   @BeforeEach
   void setUp() {
     clean();
+    TestUserDirectory.add("lead-id", "lead", "lead");
+    TestUserDirectory.add("admin-id", "admin", "admin");
     ScheduledBuildsTest.schedulesEnabled(true);
     projectId =
         QuarkusTransaction.requiringNew()
@@ -50,6 +55,7 @@ class BuildScheduleResourceTest {
 
   @AfterEach
   void clean() {
+    TestUserDirectory.reset();
     QuarkusTransaction.requiringNew()
         .run(() -> {
           AuditEvent.deleteAll();
@@ -100,16 +106,24 @@ class BuildScheduleResourceTest {
         .body("schedules[0].branch", equalTo("main"))
         .body("schedules[0].cron", equalTo("0 2 * * *"))
         .body("schedules[0].timeZone", equalTo("Europe/Berlin"))
-        .body("schedules[0].nextRunAt", notNullValue());
+        .body("schedules[0].nextRunAt", notNullValue())
+        .body("schedules[0].enabled", equalTo(true))
+        .body("schedules[0].lastFiredAt", notNullValue())
+        .body("schedules[0].createdBy", equalTo("lead"));
+    assertEquals(
+        "lead-id",
+        QuarkusTransaction.requiringNew()
+            .call(() -> BuildSchedule.<BuildSchedule>findById(id).createdBy));
 
     given()
         .contentType("application/json")
-        .body(Map.of("branch", "release", "cron", "30 3 * * 1-5", "timeZone", ""))
+        .body(Map.of("branch", "release", "cron", "30 3 * * 1-5", "timeZone", "", "enabled", false))
         .put(path() + "/" + id)
         .then()
         .statusCode(200)
         .body("branch", equalTo("release"))
-        .body("timeZone", equalTo("UTC"));
+        .body("timeZone", equalTo("UTC"))
+        .body("enabled", equalTo(false));
 
     given().delete(path() + "/" + id).then().statusCode(204);
     given().get(path()).then().statusCode(200).body("schedules", hasSize(0));
@@ -118,6 +132,57 @@ class BuildScheduleResourceTest {
         new String[] {
           "project.schedule.create", "project.schedule.update", "project.schedule.delete"
         }) {
+      assertEquals(
+          1L,
+          (long)
+              QuarkusTransaction.requiringNew()
+                  .call(() ->
+                      AuditEvent.count(
+                          "action = ?1 and targetType = ?2 and projectId = ?3",
+                          action,
+                          AuditTargetType.BUILD_SCHEDULE,
+                          projectId)),
+          action);
+    }
+  }
+
+  @Test
+  @TestSecurity(user = "lead", roles = "lead")
+  @JwtSecurity(claims = {@Claim(key = "sub", value = "lead-id")})
+  void leadCanPauseAndResumeSchedule() {
+    Long id = create("main", "0 2 * * *", "UTC");
+    Instant before =
+        QuarkusTransaction.requiringNew()
+            .call(() -> BuildSchedule.<BuildSchedule>findById(id).lastFiredAt);
+    assertNotNull(before);
+
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/pause")
+        .then()
+        .statusCode(200)
+        .body("enabled", equalTo(false));
+    assertFalse(
+        QuarkusTransaction.requiringNew()
+            .call(() -> BuildSchedule.<BuildSchedule>findById(id).enabled));
+
+    QuarkusTransaction.requiringNew()
+        .run(() ->
+            BuildSchedule.update("lastFiredAt = ?1 where id = ?2", before.minusSeconds(3600), id));
+
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/resume")
+        .then()
+        .statusCode(200)
+        .body("enabled", equalTo(true))
+        .body("lastFiredAt", notNullValue());
+    BuildSchedule resumed =
+        QuarkusTransaction.requiringNew().call(() -> BuildSchedule.findById(id));
+    assertTrue(resumed.enabled);
+    assertTrue(!resumed.lastFiredAt.isBefore(before));
+
+    for (String action : new String[] {"project.schedule.pause", "project.schedule.resume"}) {
       assertEquals(
           1L,
           (long)
@@ -214,6 +279,16 @@ class BuildScheduleResourceTest {
         .put(path() + "/" + id)
         .then()
         .statusCode(409);
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/pause")
+        .then()
+        .statusCode(409);
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/resume")
+        .then()
+        .statusCode(409);
     given().delete(path() + "/" + id).then().statusCode(204);
   }
 
@@ -228,12 +303,42 @@ class BuildScheduleResourceTest {
         .post(path())
         .then()
         .statusCode(403);
+    given().contentType("application/json").post(path() + "/1/pause").then().statusCode(403);
+    given().contentType("application/json").post(path() + "/1/resume").then().statusCode(403);
   }
 
   @Test
   @TestSecurity(user = "admin", roles = "admin")
   @JwtSecurity(claims = {@Claim(key = "sub", value = "admin-id")})
   void adminsCanManageAnyProject() {
-    create("main", "0 0 * * *", "UTC");
+    Long id = create("main", "0 0 * * *", "UTC");
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/pause")
+        .then()
+        .statusCode(200)
+        .body("enabled", equalTo(false))
+        .body("createdBy", equalTo("admin"));
+    given()
+        .contentType("application/json")
+        .post(path() + "/" + id + "/resume")
+        .then()
+        .statusCode(200)
+        .body("enabled", equalTo(true))
+        .body("createdBy", equalTo("admin"));
+  }
+
+  @Test
+  @TestSecurity(user = "lead", roles = "lead")
+  @JwtSecurity(claims = {@Claim(key = "sub", value = "lead-id")})
+  void fallsBackToUnknownWhenDirectoryIsUnavailable() {
+    create("main", "0 2 * * *", "UTC");
+    TestUserDirectory.unavailable = true;
+    given()
+        .get(path())
+        .then()
+        .statusCode(200)
+        .body("schedules", hasSize(1))
+        .body("schedules[0].createdBy", equalTo("unknown"));
   }
 }

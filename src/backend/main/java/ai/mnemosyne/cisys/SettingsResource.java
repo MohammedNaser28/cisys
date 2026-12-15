@@ -622,6 +622,7 @@ public class SettingsResource {
           if (!previous && s.schedulesEnabled) {
             java.time.Instant now = java.time.Instant.now();
             for (BuildSchedule schedule : BuildSchedule.<BuildSchedule>listAll()) {
+              schedule.lastFiredAt = now;
               schedule.nextRunAt =
                   Cron.parse(schedule.cron).next(now, java.time.ZoneId.of(schedule.timeZone));
             }

@@ -10,12 +10,14 @@ package ai.mnemosyne.cisys;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 import io.quarkus.narayana.jta.QuarkusTransaction;
 import io.quarkus.test.junit.QuarkusTest;
 import jakarta.inject.Inject;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import org.eclipse.jgit.api.Git;
@@ -42,6 +44,8 @@ class ScheduledBuildsTest {
     mirrors = io.quarkus.arc.ClientProxy.unwrap(mirrors);
     schedules = io.quarkus.arc.ClientProxy.unwrap(schedules);
     schedules.beforeInsert = () -> {};
+    schedules.tickWindow = Duration.ofSeconds(30);
+    schedules.warned.clear();
     clean();
     schedulesEnabled(true);
     mirrors.maxMib = 4096;
@@ -113,6 +117,11 @@ class ScheduledBuildsTest {
   }
 
   Long schedule(Long projectId, String branch, Instant nextRunAt) {
+    return schedule(projectId, branch, nextRunAt, null, true);
+  }
+
+  Long schedule(
+      Long projectId, String branch, Instant nextRunAt, Instant lastFiredAt, boolean enabled) {
     return QuarkusTransaction.requiringNew()
         .call(() -> {
           BuildSchedule s = new BuildSchedule();
@@ -121,6 +130,8 @@ class ScheduledBuildsTest {
           s.cron = "0 2 * * *";
           s.timeZone = "UTC";
           s.nextRunAt = nextRunAt;
+          s.lastFiredAt = lastFiredAt;
+          s.enabled = enabled;
           s.persist();
           return s.id;
         });
@@ -136,6 +147,11 @@ class ScheduledBuildsTest {
         .call(() -> BuildSchedule.<BuildSchedule>findById(id).nextRunAt);
   }
 
+  Instant lastFiredAt(Long id) {
+    return QuarkusTransaction.requiringNew()
+        .call(() -> BuildSchedule.<BuildSchedule>findById(id).lastFiredAt);
+  }
+
   @Test
   void queuesTheBranchTipAndAdvances() throws Exception {
     Path repo = repository();
@@ -148,8 +164,10 @@ class ScheduledBuildsTest {
     List<Build> builds = builds(projectId);
     assertEquals(1, builds.size());
     assertEquals(Build.Trigger.SCHEDULE, builds.get(0).trigger);
+    assertEquals("schedule#" + id, builds.get(0).triggerActor);
     assertEquals(tip, builds.get(0).revision);
     assertEquals("main", builds.get(0).branch);
+    assertEquals(DUE, lastFiredAt(id));
     assertEquals(Instant.parse("2026-12-01T02:00:00Z"), nextRunAt(id));
     assertEquals(0, schedules.run(NOW));
   }
@@ -175,15 +193,16 @@ class ScheduledBuildsTest {
   }
 
   @Test
-  void missedRunsQueueOnce() throws Exception {
+  void missedRunsAfterDowntimeAreNotCaughtUp() throws Exception {
     Path repo = repository();
     workflow(repo);
     Long projectId = project(repo);
-    Long id = schedule(projectId, "main", DUE.minusSeconds(86400 * 5));
+    Long id = schedule(projectId, "main", DUE);
 
-    assertEquals(1, schedules.run(NOW));
-    assertEquals(1, builds(projectId).size());
-    assertEquals(Instant.parse("2026-12-01T02:00:00Z"), nextRunAt(id));
+    assertEquals(0, schedules.run(DUE.plusSeconds(31)));
+    assertEquals(0, schedules.run(DUE.plusSeconds(3600)));
+    assertEquals(0, builds(projectId).size());
+    assertNull(lastFiredAt(id));
   }
 
   @Test
@@ -197,6 +216,19 @@ class ScheduledBuildsTest {
     assertEquals(0, schedules.run(NOW));
     assertEquals(0, builds(projectId).size());
     assertEquals(DUE, nextRunAt(id));
+    assertNull(lastFiredAt(id));
+  }
+
+  @Test
+  void disabledScheduleIsSkipped() throws Exception {
+    Path repo = repository();
+    workflow(repo);
+    Long projectId = project(repo);
+    Long id = schedule(projectId, "main", DUE, null, false);
+
+    assertEquals(0, schedules.run(NOW));
+    assertEquals(0, builds(projectId).size());
+    assertNull(lastFiredAt(id));
   }
 
   @Test
@@ -204,10 +236,23 @@ class ScheduledBuildsTest {
     Path repo = repository();
     workflow(repo);
     Long projectId = project(repo);
-    schedule(projectId, "main", NOW.plusSeconds(60));
+    Long id = schedule(projectId, "main", DUE);
+
+    assertEquals(0, schedules.run(DUE.minusSeconds(1)));
+    assertEquals(0, builds(projectId).size());
+    assertNull(lastFiredAt(id));
+  }
+
+  @Test
+  void doesNotFireInCurrentMinuteWhenInitializedAtNow() throws Exception {
+    Path repo = repository();
+    workflow(repo);
+    Long projectId = project(repo);
+    Long id = schedule(projectId, "main", DUE.plusSeconds(86400), DUE.plusSeconds(5), true);
 
     assertEquals(0, schedules.run(NOW));
     assertEquals(0, builds(projectId).size());
+    assertEquals(DUE.plusSeconds(5), lastFiredAt(id));
   }
 
   @Test
@@ -219,9 +264,11 @@ class ScheduledBuildsTest {
     assertEquals(1, schedules.run(NOW));
 
     QuarkusTransaction.requiringNew()
-        .run(() -> BuildSchedule.update("nextRunAt = ?1 where id = ?2", DUE, id));
+        .run(() ->
+            BuildSchedule.update("lastFiredAt = ?1 where id = ?2", DUE.minusSeconds(86400), id));
     assertEquals(0, schedules.run(NOW));
     assertEquals(1, builds(projectId).size());
+    assertEquals(DUE, lastFiredAt(id));
     assertEquals(Instant.parse("2026-12-01T02:00:00Z"), nextRunAt(id));
   }
 
@@ -235,12 +282,14 @@ class ScheduledBuildsTest {
 
     assertEquals(0, schedules.run(NOW));
     assertEquals(0, builds(projectId).size());
+    assertEquals(DUE, lastFiredAt(missing));
+    assertEquals(DUE, lastFiredAt(noWorkflow));
     assertEquals(Instant.parse("2026-12-01T02:00:00Z"), nextRunAt(missing));
     assertEquals(Instant.parse("2026-12-01T02:00:00Z"), nextRunAt(noWorkflow));
   }
 
   @Test
-  void aFullQueueRetriesNextTick() throws Exception {
+  void aFullQueueSkipsRunAndAdvancesLastFiredAt() throws Exception {
     Path repo = repository();
     workflow(repo);
     Long projectId = project(repo);
@@ -248,10 +297,12 @@ class ScheduledBuildsTest {
     runner.queueLimit = 0;
 
     assertEquals(0, schedules.run(NOW));
-    assertEquals(DUE, nextRunAt(id));
+    assertEquals(0, builds(projectId).size());
+    assertEquals(DUE, lastFiredAt(id));
 
     runner.queueLimit = 100;
-    assertEquals(1, schedules.run(NOW));
+    assertEquals(0, schedules.run(NOW.plusSeconds(5)));
+    assertEquals(0, builds(projectId).size());
   }
 
   @Test
@@ -267,11 +318,12 @@ class ScheduledBuildsTest {
 
     assertEquals(0, schedules.run(NOW));
     assertEquals(0, builds(projectId).size());
-    assertEquals(DUE, nextRunAt(id));
+    assertNull(lastFiredAt(id));
 
     schedules.beforeInsert = () -> {};
     assertEquals(1, schedules.run(NOW));
     assertEquals(1, builds(projectId).size());
+    assertEquals(DUE, lastFiredAt(id));
   }
 
   @Test
@@ -280,7 +332,7 @@ class ScheduledBuildsTest {
     Long id = schedule(projectId, "main", DUE);
 
     assertEquals(0, schedules.run(NOW));
-    assertEquals(DUE, nextRunAt(id));
+    assertNull(lastFiredAt(id));
   }
 
   @Test

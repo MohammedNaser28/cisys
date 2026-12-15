@@ -296,6 +296,12 @@ export default function ProjectBuild({
             <dd>{build.branch || "Unknown"}</dd>
             <dt>Trigger</dt>
             <dd>{triggerLabel(build.trigger, build.pullRequestProvider)}</dd>
+            {build.triggerActor && (
+              <>
+                <dt>Trigger actor</dt>
+                <dd>{build.triggerActor}</dd>
+              </>
+            )}
             {build.pullRequest != null && (
               <>
                 <dt>{pullRequestKind(build.pullRequestProvider)}</dt>

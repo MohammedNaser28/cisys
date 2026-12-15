@@ -15,20 +15,23 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotFoundException;
 import jakarta.ws.rs.WebApplicationException;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
+import org.eclipse.microprofile.config.inject.ConfigProperty;
 
 /**
  * Queues the builds of due {@link BuildSchedule}s while {@link Settings#schedulesEnabled} is on,
  * whatever the polling settings are. A schedule fetches the project's mirror, pins the branch tip
- * and queues it with {@link Build.Trigger#SCHEDULE}. Moving {@code nextRunAt} forward and inserting
- * the build commit together, so two instances never queue the same run and a run whose build never
- * commits stays due. A full queue or a failed fetch leaves the run due for the next tick; anything
- * else skips the run.
+ * and queues it with {@link Build.Trigger#SCHEDULE}. Each slot fires at most once within one tick
+ * window with no catch-up after downtime. Advancing {@code lastFiredAt} and inserting the build
+ * commit together under {@link BuildRunner#lockQueue()}, so concurrent ticks never double-queue. A
+ * failed fetch leaves the slot un-marked for retry within the tick window; active builds, missing
+ * branches, missing workflows and a full queue advance {@code lastFiredAt} and log once.
  */
 @ApplicationScoped
 public class ScheduledBuilds {
@@ -36,11 +39,20 @@ public class ScheduledBuilds {
   @Inject BuildRunner builds;
   @Inject ProjectCredentials credentials;
 
+  @ConfigProperty(name = "cisys.schedule.tick", defaultValue = "30s")
+  Duration tickWindow = Duration.ofSeconds(30);
+
   /** Runs between the claim and the build insert; tests throw here to simulate a crash. */
   Runnable beforeInsert = () -> {};
 
   /** Schedules already warned about a skipped run; logged once until a run is queued. */
-  private final Set<Long> warned = ConcurrentHashMap.newKeySet();
+  final Set<Long> warned = ConcurrentHashMap.newKeySet();
+
+  private enum Outcome {
+    QUEUED,
+    CONFLICT,
+    SKIPPED_ACTIVE
+  }
 
   @Scheduled(
       every = "{cisys.schedule.tick:30s}",
@@ -53,17 +65,16 @@ public class ScheduledBuilds {
     }
   }
 
-  /** Queues every schedule due at {@code now}; nothing while scheduled builds are off. */
+  /** Queues every enabled schedule due at {@code now}; nothing while scheduled builds are off. */
   public int run(Instant now) {
     if (!QuarkusTransaction.requiringNew().call(() -> Settings.current().schedulesEnabled)) {
       return 0;
     }
-    List<BuildSchedule> due =
+    List<BuildSchedule> enabled =
         QuarkusTransaction.requiringNew()
-            .call(
-                () -> BuildSchedule.<BuildSchedule>list("nextRunAt <= ?1 order by nextRunAt", now));
+            .call(() -> BuildSchedule.<BuildSchedule>list("enabled = true order by id"));
     int queued = 0;
-    for (BuildSchedule schedule : due) {
+    for (BuildSchedule schedule : enabled) {
       try {
         if (fire(schedule, now)) {
           queued++;
@@ -76,14 +87,24 @@ public class ScheduledBuilds {
   }
 
   private boolean fire(BuildSchedule schedule, Instant now) {
+    Instant slot;
     Instant next;
     try {
-      next = Cron.parse(schedule.cron).next(now, ZoneId.of(schedule.timeZone));
+      Cron parsed = Cron.parse(schedule.cron);
+      ZoneId zone = ZoneId.of(schedule.timeZone);
+      slot = parsed.mostRecentAtOrBefore(now, zone);
+      next = parsed.next(now, zone);
     } catch (RuntimeException e) {
       warn(schedule, "has an invalid cron expression or time zone");
       return false;
     }
-    if (next == null) {
+    if (slot == null || next == null) {
+      return false;
+    }
+    if (slot.isBefore(now.minus(tickWindow))) {
+      return false;
+    }
+    if (schedule.lastFiredAt != null && !schedule.lastFiredAt.isBefore(slot)) {
       return false;
     }
     Project project =
@@ -93,12 +114,12 @@ public class ScheduledBuilds {
     }
     if (project.privateRepository && !credentials.configured(project)) {
       warn(schedule, "skipped: the private project has no credential");
-      move(schedule.id, schedule.nextRunAt, next);
+      advance(schedule.id, slot, next);
       return false;
     }
-    if (running(schedule)) {
-      Log.debugf("Schedule %d skipped: its previous build has not finished", schedule.id);
-      move(schedule.id, schedule.nextRunAt, next);
+    if (QuarkusTransaction.requiringNew().call(() -> hasActiveBuild(project.id, schedule.branch))) {
+      warn(schedule, "skipped: its previous build has not finished");
+      advance(schedule.id, slot, next);
       return false;
     }
     String tip;
@@ -123,16 +144,20 @@ public class ScheduledBuilds {
       lock.unlock();
     }
     if (tip == null) {
-      move(schedule.id, schedule.nextRunAt, next);
+      advance(schedule.id, slot, next);
       return false;
     }
     String pinned = tip;
     try {
-      boolean queued =
+      Outcome outcome =
           QuarkusTransaction.requiringNew()
               .call(() -> {
-                if (!claim(schedule.id, schedule.nextRunAt, next)) {
-                  return false;
+                BuildRunner.lockQueue();
+                if (!claim(schedule.id, slot, next)) {
+                  return Outcome.CONFLICT;
+                }
+                if (hasActiveBuild(project.id, schedule.branch)) {
+                  return Outcome.SKIPPED_ACTIVE;
                 }
                 beforeInsert.run();
                 builds.insert(
@@ -143,48 +168,56 @@ public class ScheduledBuilds {
                     credentials.snapshotRef(project),
                     pinned,
                     Build.Trigger.SCHEDULE,
-                    "schedule",
+                    "schedule#" + schedule.id,
                     null,
                     null);
-                return true;
+                return Outcome.QUEUED;
               });
-      if (queued) {
+      if (outcome == Outcome.QUEUED) {
         warned.remove(schedule.id);
+        return true;
       }
-      return queued;
+      if (outcome == Outcome.SKIPPED_ACTIVE) {
+        warn(schedule, "skipped: its previous build has not finished");
+      }
+      return false;
     } catch (NotFoundException e) {
       return false;
     } catch (WebApplicationException e) {
       if (CommitPoller.queueFull(e)) {
-        Log.debugf("Schedule %d: the build queue is full; will retry", schedule.id);
+        warn(schedule, "skipped: the build queue is full");
+        advance(schedule.id, slot, next);
         return false;
       }
       throw e;
     }
   }
 
-  /** Whether the previous scheduled build of this branch is still queued or running. */
-  private static boolean running(BuildSchedule schedule) {
-    return QuarkusTransaction.requiringNew()
-        .call(() ->
-            Build.count(
-                    "projectId = ?1 and branch = ?2 and trigger = ?3 and status in ?4",
-                    schedule.projectId,
-                    schedule.branch,
-                    Build.Trigger.SCHEDULE,
-                    List.of(Build.Status.QUEUED, Build.Status.RUNNING))
-                > 0);
+  /** Whether a scheduled build of this project and branch is still queued or running. */
+  private static boolean hasActiveBuild(Long projectId, String branch) {
+    return Build.count(
+            "projectId = ?1 and branch = ?2 and trigger = ?3 and status in ?4",
+            projectId,
+            branch,
+            Build.Trigger.SCHEDULE,
+            List.of(Build.Status.QUEUED, Build.Status.RUNNING))
+        > 0;
   }
 
-  /** Moves {@code nextRunAt} only if it still holds {@code from}; false when another tick won. */
-  private static boolean claim(Long id, Instant from, Instant to) {
-    return BuildSchedule.update("nextRunAt = ?1 where id = ?2 and nextRunAt = ?3", to, id, from)
+  /** Claims {@code slot} only if the schedule is still enabled and has not fired it yet. */
+  private static boolean claim(Long id, Instant slot, Instant next) {
+    return BuildSchedule.update(
+            "lastFiredAt = ?1, nextRunAt = ?2 where id = ?3 and enabled = true"
+                + " and (lastFiredAt is null or lastFiredAt < ?1)",
+            slot,
+            next,
+            id)
         == 1;
   }
 
-  /** Skips the run in a transaction of its own. */
-  private static void move(Long id, Instant from, Instant to) {
-    QuarkusTransaction.requiringNew().run(() -> claim(id, from, to));
+  /** Marks {@code slot} handled in a transaction of its own. */
+  private static void advance(Long id, Instant slot, Instant next) {
+    QuarkusTransaction.requiringNew().run(() -> claim(id, slot, next));
   }
 
   private void warn(BuildSchedule schedule, String message) {

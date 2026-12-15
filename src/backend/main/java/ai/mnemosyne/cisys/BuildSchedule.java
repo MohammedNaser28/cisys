@@ -33,4 +33,12 @@ public class BuildSchedule extends IdentifiedEntity {
 
   @Column(nullable = false)
   public Instant nextRunAt;
+
+  @Column(nullable = false)
+  public boolean enabled = true;
+
+  public Instant lastFiredAt;
+
+  @Column(length = 255)
+  public String createdBy;
 }

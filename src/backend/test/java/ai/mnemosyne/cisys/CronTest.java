@@ -22,6 +22,10 @@ class CronTest {
     return Cron.parse(cron).next(Instant.parse(after), ZoneId.of(zone));
   }
 
+  private static Instant mostRecent(String cron, String at, String zone) {
+    return Cron.parse(cron).mostRecentAtOrBefore(Instant.parse(at), ZoneId.of(zone));
+  }
+
   @Test
   void nightly() {
     assertEquals(
@@ -110,5 +114,33 @@ class CronTest {
   void nextIsAlwaysAfter() {
     Instant now = Instant.parse("2026-11-30T10:00:00Z");
     assertEquals(Instant.parse("2026-11-30T10:01:00Z"), Cron.parse("* * * * *").next(now, UTC));
+  }
+
+  @Test
+  void mostRecentAtOrBeforeMatchesExactAndPrevious() {
+    assertEquals(
+        Instant.parse("2026-11-30T02:00:00Z"),
+        mostRecent("0 2 * * *", "2026-11-30T02:00:00Z", "UTC"));
+    assertEquals(
+        Instant.parse("2026-11-30T02:00:00Z"),
+        mostRecent("0 2 * * *", "2026-11-30T02:00:30Z", "UTC"));
+    assertEquals(
+        Instant.parse("2026-11-29T02:00:00Z"),
+        mostRecent("0 2 * * *", "2026-11-30T01:59:59Z", "UTC"));
+    assertEquals(
+        Instant.parse("2026-11-30T01:00:00Z"),
+        mostRecent("0 2 * * *", "2026-11-30T01:05:00Z", "Europe/Berlin"));
+    assertEquals(
+        Instant.parse("2026-03-29T01:30:00Z"),
+        mostRecent("30 2 * * *", "2026-03-29T01:30:10Z", "Europe/Berlin"));
+    assertEquals(
+        Instant.parse("2026-03-28T01:30:00Z"),
+        mostRecent("30 2 * * *", "2026-03-29T00:45:00Z", "Europe/Berlin"));
+    assertEquals(
+        Instant.parse("2026-10-25T00:30:00Z"),
+        mostRecent("30 2 * * *", "2026-10-25T01:30:10Z", "Europe/Berlin"));
+    assertEquals(
+        Instant.parse("2024-02-29T00:00:00Z"),
+        mostRecent("0 0 29 2 *", "2026-03-01T00:00:00Z", "UTC"));
   }
 }

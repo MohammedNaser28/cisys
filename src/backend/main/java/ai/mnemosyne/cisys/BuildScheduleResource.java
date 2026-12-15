@@ -28,6 +28,7 @@ import jakarta.ws.rs.core.Response;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -39,15 +40,23 @@ import java.util.Map;
 public class BuildScheduleResource {
   @Inject ProjectAccess access;
   @Inject AuditService audit;
+  @Inject UserDirectory directory;
 
   static final int MAX_PER_PROJECT = 20;
 
   /** A schedule to create or the new values of one. A blank time zone means UTC. */
-  public record ScheduleInput(String branch, String cron, String timeZone) {}
+  public record ScheduleInput(String branch, String cron, String timeZone, Boolean enabled) {}
 
-  /** A schedule and the next time it is due. */
+  /** A schedule, its status, and when it last fired and is next due. */
   public record ScheduleResponse(
-      Long id, String branch, String cron, String timeZone, Instant nextRunAt) {}
+      Long id,
+      String branch,
+      String cron,
+      String timeZone,
+      Instant nextRunAt,
+      boolean enabled,
+      Instant lastFiredAt,
+      String createdBy) {}
 
   /** Whether scheduled builds are on, and the project's schedules. */
   public record ScheduleList(boolean enabled, List<ScheduleResponse> schedules) {}
@@ -56,10 +65,11 @@ public class BuildScheduleResource {
   @GET
   public ScheduleList list(@PathParam("id") Long id) {
     Project project = access.editable(id);
+    Map<String, String> names = new HashMap<>();
     return new ScheduleList(
         Settings.current().schedulesEnabled,
         BuildSchedule.<BuildSchedule>list("projectId = ?1 order by id", project.id).stream()
-            .map(BuildScheduleResource::response)
+            .map(s -> response(s, names))
             .toList());
   }
 
@@ -79,6 +89,8 @@ public class BuildScheduleResource {
     }
     BuildSchedule s = new BuildSchedule();
     s.projectId = project.id;
+    s.createdBy = access.subject();
+    s.enabled = valid.enabled != null ? valid.enabled : true;
     apply(s, valid);
     s.persist();
     audit.success(
@@ -88,7 +100,8 @@ public class BuildScheduleResource {
         s.branch,
         project,
         "Added a build schedule for " + s.branch,
-        AuditDetails.of("branch", s.branch, "cron", s.cron, "timeZone", s.timeZone));
+        AuditDetails.of(
+            "branch", s.branch, "cron", s.cron, "timeZone", s.timeZone, "enabled", s.enabled));
     return Response.status(201).entity(response(s)).build();
   }
 
@@ -107,12 +120,19 @@ public class BuildScheduleResource {
     BuildSchedule s = find(project, scheduleId);
     Valid valid = validate(input);
     String branch = s.branch, cron = s.cron, timeZone = s.timeZone;
-    if (branch.equals(valid.branch)
-        && cron.equals(valid.cron)
-        && timeZone.equals(valid.zone.getId())) {
+    boolean enabledBefore = s.enabled;
+    boolean enabledAfter = valid.enabled != null ? valid.enabled : enabledBefore;
+    boolean scheduleChanged =
+        !branch.equals(valid.branch)
+            || !cron.equals(valid.cron)
+            || !timeZone.equals(valid.zone.getId());
+    if (!scheduleChanged && enabledBefore == enabledAfter) {
       return response(s);
     }
-    apply(s, valid);
+    s.enabled = enabledAfter;
+    if (scheduleChanged || (!enabledBefore && enabledAfter)) {
+      apply(s, valid);
+    }
     audit.success(
         AuditAction.PROJECT_SCHEDULE_UPDATE,
         AuditTargetType.BUILD_SCHEDULE,
@@ -132,7 +152,68 @@ public class BuildScheduleResource {
             "timeZoneBefore",
             timeZone,
             "timeZoneAfter",
-            s.timeZone));
+            s.timeZone,
+            "enabledBefore",
+            enabledBefore,
+            "enabledAfter",
+            s.enabled));
+    return response(s);
+  }
+
+  /** Pauses a schedule so it stops queueing builds until resumed. */
+  @POST
+  @Path("/{scheduleId}/pause")
+  @Transactional
+  @Audited(
+      action = AuditAction.PROJECT_SCHEDULE_PAUSE,
+      target = AuditTargetType.BUILD_SCHEDULE,
+      summary = "Pause build schedule")
+  public ScheduleResponse pause(
+      @PathParam("id") Long id, @PathParam("scheduleId") Long scheduleId) {
+    Project project = access.editable(id);
+    requireEnabled();
+    BuildSchedule s = find(project, scheduleId);
+    if (s.enabled) {
+      s.enabled = false;
+      audit.success(
+          AuditAction.PROJECT_SCHEDULE_PAUSE,
+          AuditTargetType.BUILD_SCHEDULE,
+          s.id,
+          s.branch,
+          project,
+          "Paused the build schedule for " + s.branch,
+          AuditDetails.of("branch", s.branch, "cron", s.cron, "timeZone", s.timeZone));
+    }
+    return response(s);
+  }
+
+  /** Resumes a paused schedule, initializing {@code lastFiredAt} to now. */
+  @POST
+  @Path("/{scheduleId}/resume")
+  @Transactional
+  @Audited(
+      action = AuditAction.PROJECT_SCHEDULE_RESUME,
+      target = AuditTargetType.BUILD_SCHEDULE,
+      summary = "Resume build schedule")
+  public ScheduleResponse resume(
+      @PathParam("id") Long id, @PathParam("scheduleId") Long scheduleId) {
+    Project project = access.editable(id);
+    requireEnabled();
+    BuildSchedule s = find(project, scheduleId);
+    if (!s.enabled) {
+      s.enabled = true;
+      Instant now = Instant.now();
+      s.lastFiredAt = now;
+      s.nextRunAt = Cron.parse(s.cron).next(now, ZoneId.of(s.timeZone));
+      audit.success(
+          AuditAction.PROJECT_SCHEDULE_RESUME,
+          AuditTargetType.BUILD_SCHEDULE,
+          s.id,
+          s.branch,
+          project,
+          "Resumed the build schedule for " + s.branch,
+          AuditDetails.of("branch", s.branch, "cron", s.cron, "timeZone", s.timeZone));
+    }
     return response(s);
   }
 
@@ -188,7 +269,7 @@ public class BuildScheduleResource {
     return s;
   }
 
-  private record Valid(String branch, String cron, Cron parsed, ZoneId zone) {}
+  private record Valid(String branch, String cron, Cron parsed, ZoneId zone, Boolean enabled) {}
 
   static Valid validate(ScheduleInput input) {
     if (input == null || input.branch() == null || input.branch().isBlank()) {
@@ -221,18 +302,48 @@ public class BuildScheduleResource {
     if (zone.getId().length() > 64) {
       throw badRequest("Unknown time zone");
     }
-    return new Valid(branch, cron, parsed, zone);
+    return new Valid(branch, cron, parsed, zone, input.enabled());
   }
 
   private static void apply(BuildSchedule s, Valid valid) {
+    Instant now = Instant.now();
     s.branch = valid.branch;
     s.cron = valid.cron;
     s.timeZone = valid.zone.getId();
-    s.nextRunAt = valid.parsed.next(Instant.now(), valid.zone);
+    s.lastFiredAt = now;
+    s.nextRunAt = valid.parsed.next(now, valid.zone);
   }
 
-  private static ScheduleResponse response(BuildSchedule s) {
-    return new ScheduleResponse(s.id, s.branch, s.cron, s.timeZone, s.nextRunAt);
+  private ScheduleResponse response(BuildSchedule s) {
+    return response(s, new HashMap<>());
+  }
+
+  private ScheduleResponse response(BuildSchedule s, Map<String, String> names) {
+    return new ScheduleResponse(
+        s.id,
+        s.branch,
+        s.cron,
+        s.timeZone,
+        s.nextRunAt,
+        s.enabled,
+        s.lastFiredAt,
+        username(s.createdBy, names));
+  }
+
+  private String username(String subject, Map<String, String> names) {
+    if (subject == null || subject.isBlank()) {
+      return null;
+    }
+    return names.computeIfAbsent(subject, this::resolveUsername);
+  }
+
+  /** An unreachable directory leaves the schedules readable. */
+  private String resolveUsername(String subject) {
+    try {
+      return directory.find(subject).map(UserDirectory.User::username).orElse("unknown");
+    } catch (UserDirectory.UnavailableException e) {
+      return "unknown";
+    }
   }
 
   private static WebApplicationException badRequest(String message) {

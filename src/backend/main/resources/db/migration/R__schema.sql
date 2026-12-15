@@ -373,9 +373,15 @@ CREATE TABLE IF NOT EXISTS buildschedule (
     cron character varying(100) NOT NULL,
     timezone character varying(64) NOT NULL,
     nextrunat timestamp(6) with time zone NOT NULL,
+    enabled boolean NOT NULL DEFAULT true,
+    lastfiredat timestamp(6) with time zone,
+    createdby character varying(255),
     CONSTRAINT buildschedule_pkey PRIMARY KEY (id),
     CONSTRAINT buildschedule_project FOREIGN KEY (projectid) REFERENCES project (id) ON DELETE CASCADE
 );
+ALTER TABLE buildschedule ADD COLUMN IF NOT EXISTS enabled boolean NOT NULL DEFAULT true;
+ALTER TABLE buildschedule ADD COLUMN IF NOT EXISTS lastfiredat timestamp(6) with time zone;
+ALTER TABLE buildschedule ADD COLUMN IF NOT EXISTS createdby character varying(255);
 CREATE INDEX IF NOT EXISTS buildschedule_nextrunat ON buildschedule (nextrunat);
 CREATE INDEX IF NOT EXISTS buildschedule_project ON buildschedule (projectid);
 

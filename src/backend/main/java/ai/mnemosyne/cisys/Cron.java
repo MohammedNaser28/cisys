@@ -104,6 +104,32 @@ public final class Cron {
     return null;
   }
 
+  /** The most recent matching minute at or before {@code at} in {@code zone}, or null if none. */
+  public Instant mostRecentAtOrBefore(Instant at, ZoneId zone) {
+    LocalDate day = LocalDateTime.ofInstant(at, zone).toLocalDate();
+    for (int i = 0; i < MAX_DAYS; i++, day = day.minusDays(1)) {
+      if (!matches(day)) {
+        continue;
+      }
+      for (int h = 23; h >= 0; h--) {
+        if (!hours.get(h)) {
+          continue;
+        }
+        for (int m = 59; m >= 0; m--) {
+          if (!minutes.get(m)) {
+            continue;
+          }
+          // A time in a daylight saving gap moves forward by the gap, as in cron implementations.
+          Instant candidate = ZonedDateTime.of(day, LocalTime.of(h, m), zone).toInstant();
+          if (!candidate.isAfter(at)) {
+            return candidate;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
   private boolean matches(LocalDate day) {
     if (!months.get(day.getMonthValue())) {
       return false;

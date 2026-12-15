@@ -65,6 +65,9 @@ public class ProjectPageResource {
       String revision,
       String branch,
       Build.Trigger trigger,
+      @com.fasterxml.jackson.annotation.JsonInclude(
+              com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+          String triggerActor,
       String image,
       Instant startedAt,
       Instant finishedAt,
@@ -271,6 +274,7 @@ public class ProjectPageResource {
         b.revision,
         b.branch,
         b.trigger == null ? Build.Trigger.MANUAL : b.trigger,
+        b.triggerActor,
         b.image,
         b.startedAt,
         b.finishedAt,

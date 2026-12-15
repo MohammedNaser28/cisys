@@ -525,6 +525,8 @@ export default function ProjectSettings({
                 ...r,
                 id: created.get(r.key).id,
                 nextRunAt: created.get(r.key).nextRunAt,
+                enabled: created.get(r.key).enabled,
+                createdBy: created.get(r.key).createdBy,
               }
             : r,
         ),
@@ -762,10 +764,10 @@ export default function ProjectSettings({
           <TabsTrigger value="general">General</TabsTrigger>
           <TabsTrigger value="team">{t("projects.team")}</TabsTrigger>
           <TabsTrigger value="secrets">Secrets</TabsTrigger>
-          <TabsTrigger value="webhooks">{t("webhooks.tab")}</TabsTrigger>
           {schedulesEnabled && (
             <TabsTrigger value="schedules">Schedules</TabsTrigger>
           )}
+          <TabsTrigger value="webhooks">{t("webhooks.tab")}</TabsTrigger>
         </TabsList>
         <TabsContent
           value="general"
@@ -932,6 +934,26 @@ export default function ProjectSettings({
             busy={busy}
           />
         </TabsContent>
+        {schedulesEnabled && (
+          <TabsContent
+            value="schedules"
+            forceMount
+            className="data-[state=inactive]:hidden"
+          >
+            <ProjectSchedules
+              draft={draftSchedules}
+              branches={branches ?? []}
+              onDraftChange={(next) => {
+                setSuccess("");
+                setDraftSchedules(next);
+              }}
+              loadError={scheduleLoadError}
+              onRetry={() => setScheduleLoadError("")}
+              busy={busy}
+              form={tab === "schedules" ? "project-settings-form" : undefined}
+            />
+          </TabsContent>
+        )}
         <TabsContent
           value="webhooks"
           forceMount
@@ -955,26 +977,6 @@ export default function ProjectSettings({
             busy={busy}
           />
         </TabsContent>
-        {schedulesEnabled && (
-          <TabsContent
-            value="schedules"
-            forceMount
-            className="data-[state=inactive]:hidden"
-          >
-            <ProjectSchedules
-              draft={draftSchedules}
-              branches={branches ?? []}
-              onDraftChange={(next) => {
-                setSuccess("");
-                setDraftSchedules(next);
-              }}
-              loadError={scheduleLoadError}
-              onRetry={() => setScheduleLoadError("")}
-              busy={busy}
-              form={tab === "schedules" ? "project-settings-form" : undefined}
-            />
-          </TabsContent>
-        )}
       </Tabs>
     </main>
   );

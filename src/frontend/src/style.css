@@ -1325,6 +1325,22 @@ body {
   font-size: 0.875rem;
   white-space: nowrap;
 }
+.schedule-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+}
+.schedule-actions {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-self: end;
+}
+.schedule-paused input {
+  opacity: 0.65;
+}
 @media (max-width: 860px) {
   .schedule-list {
     grid-template-columns: minmax(0, 1fr);

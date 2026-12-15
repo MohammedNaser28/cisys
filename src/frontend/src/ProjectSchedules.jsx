@@ -7,7 +7,14 @@
  */
 
 import React, { useRef } from "react";
-import { CalendarClock, Plus, RotateCw, Trash2 } from "lucide-react";
+import {
+  CalendarClock,
+  Pause,
+  Play,
+  Plus,
+  RotateCw,
+  Trash2,
+} from "lucide-react";
 import { Button } from "./components/ui/button";
 import { Input } from "./components/ui/input";
 import {
@@ -65,6 +72,7 @@ export default function ProjectSchedules({
         branch: "",
         cron: "",
         timeZone: browserZone(),
+        enabled: true,
       },
     ]);
   }
@@ -127,60 +135,100 @@ export default function ProjectSchedules({
               ))}
             </datalist>
             <ul className="schedule-list">
-              {draft.map((row, i) => (
-                <li className="schedule-row" key={row.key}>
-                  <Input
-                    aria-label={`Branch ${i + 1}`}
-                    form={form}
-                    list="schedule-branches"
-                    maxLength="150"
-                    required
-                    value={row.branch}
-                    disabled={busy}
-                    placeholder="main"
-                    onChange={(e) => update(row.key, "branch", e.target.value)}
-                  />
-                  <Input
-                    aria-label={`Cron ${i + 1}`}
-                    form={form}
-                    className="font-mono"
-                    maxLength="100"
-                    required
-                    value={row.cron}
-                    disabled={busy}
-                    placeholder="0 2 * * *"
-                    onChange={(e) => update(row.key, "cron", e.target.value)}
-                  />
-                  <Input
-                    aria-label={`Time zone ${i + 1}`}
-                    form={form}
-                    list="schedule-zones"
-                    maxLength="64"
-                    value={row.timeZone}
-                    disabled={busy}
-                    placeholder="UTC"
-                    onChange={(e) =>
-                      update(row.key, "timeZone", e.target.value)
-                    }
-                  />
-                  <span className="schedule-next">
-                    {row.nextRunAt ? formatDateTime(row.nextRunAt) : "—"}
-                  </span>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    disabled={busy}
-                    title="Remove schedule"
-                    aria-label={`Remove schedule ${i + 1}`}
-                    onClick={() =>
-                      onDraftChange(draft.filter((r) => r.key !== row.key))
-                    }
+              {draft.map((row, i) => {
+                const paused = row.enabled === false;
+                return (
+                  <li
+                    className={`schedule-row${paused ? " schedule-paused" : ""}`}
+                    key={row.key}
                   >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </Button>
-                </li>
-              ))}
+                    <Input
+                      aria-label={`Branch ${i + 1}`}
+                      form={form}
+                      list="schedule-branches"
+                      maxLength="150"
+                      required
+                      value={row.branch}
+                      disabled={busy}
+                      placeholder="main"
+                      onChange={(e) =>
+                        update(row.key, "branch", e.target.value)
+                      }
+                    />
+                    <Input
+                      aria-label={`Cron ${i + 1}`}
+                      form={form}
+                      className="font-mono"
+                      maxLength="100"
+                      required
+                      value={row.cron}
+                      disabled={busy}
+                      placeholder="0 2 * * *"
+                      onChange={(e) => update(row.key, "cron", e.target.value)}
+                    />
+                    <Input
+                      aria-label={`Time zone ${i + 1}`}
+                      form={form}
+                      list="schedule-zones"
+                      maxLength="64"
+                      value={row.timeZone}
+                      disabled={busy}
+                      placeholder="UTC"
+                      onChange={(e) =>
+                        update(row.key, "timeZone", e.target.value)
+                      }
+                    />
+                    <div className="schedule-next">
+                      <div>
+                        {paused
+                          ? "Paused"
+                          : row.nextRunAt
+                            ? `Next: ${formatDateTime(row.nextRunAt)}`
+                            : "—"}
+                      </div>
+                      {row.createdBy && (
+                        <div className="schedule-meta">
+                          <span>By {row.createdBy}</span>
+                        </div>
+                      )}
+                    </div>
+                    <div className="schedule-actions">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={busy}
+                        title={paused ? "Resume schedule" : "Pause schedule"}
+                        aria-label={
+                          paused
+                            ? `Resume schedule ${i + 1}`
+                            : `Pause schedule ${i + 1}`
+                        }
+                        onClick={() => update(row.key, "enabled", paused)}
+                      >
+                        {paused ? (
+                          <Play size={16} aria-hidden="true" />
+                        ) : (
+                          <Pause size={16} aria-hidden="true" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        disabled={busy}
+                        title="Remove schedule"
+                        aria-label={`Remove schedule ${i + 1}`}
+                        onClick={() =>
+                          onDraftChange(draft.filter((r) => r.key !== row.key))
+                        }
+                      >
+                        <Trash2 size={16} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </>
         )}
